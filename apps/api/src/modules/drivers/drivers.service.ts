@@ -1,0 +1,109 @@
+import {
+  assessDriverApplication,
+  DomainError,
+  grenadaDate,
+  type DriverApplication,
+  type TierPolicy,
+} from '@windscreen/domain';
+import type { Principal } from '../../http/plugins/auth.ts';
+import type { AuditLog } from '../audit/audit.service.ts';
+import type {
+  ApplicationStatus,
+  Decision,
+  DriverApplicationRepository,
+  StoredApplication,
+} from './drivers.repository.ts';
+
+export interface DriverServiceDeps {
+  readonly repository: DriverApplicationRepository;
+  readonly audit: AuditLog;
+  readonly tierPolicy: TierPolicy;
+  readonly now: () => Date;
+}
+
+/** Driver sign-up: checks an application automatically, then a staff member decides. */
+export class DriverService {
+  readonly #deps: DriverServiceDeps;
+
+  public constructor(deps: DriverServiceDeps) {
+    this.#deps = deps;
+  }
+
+  public async apply(
+    principal: Principal,
+    application: DriverApplication,
+    requestId: string,
+  ): Promise<StoredApplication> {
+    const today = grenadaDate(this.#deps.now());
+    const assessment = assessDriverApplication(application, today, this.#deps.tierPolicy);
+
+    // An application that fails an automatic check is not stored: the applicant fixes it and
+    // sends it again, so staff only review applications that could be approved.
+    if (!assessment.eligible) {
+      await this.#deps.audit.record({
+        actor: principal,
+        action: 'driver_application.refused',
+        target: { type: 'driver_application', id: null },
+        outcome: 'failure',
+        requestId,
+        metadata: { problems: assessment.problems.map((p) => p.code).join(',') },
+      });
+      throw new DomainError('NOT_ELIGIBLE', 'The application does not meet the sign-up rules', {
+        violations: assessment.problems.map((p) => ({ path: p.code, message: p.message })),
+      });
+    }
+
+    const stored = await this.#deps.repository.createPending(
+      principal.userId,
+      application,
+      assessment,
+    );
+
+    if (stored === null) {
+      throw new DomainError('CONFLICT', 'You already have an application waiting for review');
+    }
+    await this.#deps.audit.record({
+      actor: principal,
+      action: 'driver_application.submitted',
+      target: { type: 'driver_application', id: stored.id },
+      outcome: 'success',
+      requestId,
+      metadata: { tier: assessment.tier },
+    });
+    return stored;
+  }
+
+  /** The caller's own application. The owner comes from the token, never from the request. */
+  public async mine(principal: Principal): Promise<StoredApplication> {
+    const stored = await this.#deps.repository.findLatestForUser(principal.userId);
+    if (stored === null) throw new DomainError('NOT_FOUND', 'You have not applied to drive yet');
+    return stored;
+  }
+
+  public list(status: ApplicationStatus, limit: number): Promise<StoredApplication[]> {
+    return this.#deps.repository.listByStatus(status, limit);
+  }
+
+  public async decide(
+    reviewer: Principal,
+    applicationId: string,
+    decision: Omit<Decision, 'decidedBy'>,
+    requestId: string,
+  ): Promise<StoredApplication> {
+    const stored = await this.#deps.repository.decide(applicationId, {
+      ...decision,
+      decidedBy: reviewer.userId,
+    });
+    await this.#deps.audit.record({
+      actor: reviewer,
+      action: `driver_application.${decision.status}`,
+      target: { type: 'driver_application', id: applicationId },
+      outcome: stored === null ? 'failure' : 'success',
+      requestId,
+    });
+    if (stored === null) {
+      throw new DomainError('NOT_FOUND', 'No application waiting for review has that id');
+    }
+    return stored;
+  }
+}
