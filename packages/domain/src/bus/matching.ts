@@ -1,5 +1,5 @@
 import { nearestPointOnPolyline, type LatLng } from '../geo/geo.ts';
-import { samePlace } from './place-names.ts';
+import { normalisePlaceName, samePlace } from './place-names.ts';
 import type { BusNetwork, BusRoute, BusZone, Terminal } from './types.ts';
 
 /** One end of a trip: where the rider is, plus the place names a geocoder gave for that spot. */
@@ -74,7 +74,7 @@ export function findBusMatches(
     if (zone === undefined) continue;
     const match =
       route.shape === null
-        ? matchByPlaceName(route, origin, destination)
+        ? matchByPlaceName(route, origin.placeNames, destination.placeNames)
         : matchByShape(route.shape, origin, destination, policy);
     if (match !== null) matches.push({ route, zone, ...match });
   }
@@ -113,25 +113,96 @@ function matchByShape(
 
 function matchByPlaceName(
   route: BusRoute,
-  origin: TripEnd,
-  destination: TripEnd,
+  originNames: readonly string[],
+  destinationNames: readonly string[],
 ): PartialMatch | null {
-  const servedPlace = (end: TripEnd): string | null => {
-    for (const name of end.placeNames) {
+  const servedPlace = (names: readonly string[]): string | null => {
+    for (const name of names) {
       const hit = route.places.find((p) => samePlace(p.name, name));
       if (hit !== undefined) return hit.name;
     }
     return null;
   };
 
-  const from = servedPlace(origin);
-  const to = servedPlace(destination);
+  const from = servedPlace(originNames);
+  const to = servedPlace(destinationNames);
   if (from === null || to === null || samePlace(from, to)) return null;
   return {
     board: { point: null, walkMeters: null, placeName: from },
     alight: { point: null, walkMeters: null, placeName: to },
     confidence: 'by-place-name',
   };
+}
+
+/**
+ * Finds every route that names both places, whether or not it has a road shape. This is the
+ * search behind a "from / to" place picker, where the rider chooses names, not map points.
+ * Cheapest fare first, then route code, so the order is stable.
+ */
+export function findBusMatchesByPlaceNames(
+  network: BusNetwork,
+  from: string,
+  to: string,
+): BusMatch[] {
+  const matches: BusMatch[] = [];
+  for (const route of network.routes) {
+    const zone = network.zones.get(route.zoneId);
+    if (zone === undefined) continue;
+    const match = matchByPlaceName(route, [from], [to]);
+    if (match !== null) matches.push({ route, zone, ...match });
+  }
+  return matches.sort(
+    (a, b) =>
+      a.route.adultFare.cents - b.route.adultFare.cents || a.route.code.localeCompare(b.route.code),
+  );
+}
+
+/** Every place any route names, once each, in alphabetical order. For pickers and search. */
+export function listBusPlaces(network: BusNetwork): string[] {
+  const byKey = new Map<string, string>();
+  for (const route of network.routes) {
+    for (const place of route.places) {
+      const key = normalisePlaceName(place.name);
+      if (!byKey.has(key)) byKey.set(key, place.name);
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'en'));
+}
+
+/** The town a terminal is in, as routes name it: "St. George's Bus Terminal" is "St. George's". */
+export function terminalPlaceName(terminal: Terminal): string {
+  return terminal.name.replace(/ Bus Terminal$/, '');
+}
+
+/** Two buses with a change at a terminal, for when no single bus serves both places. */
+export interface BusTransfer {
+  readonly terminal: Terminal;
+  readonly first: BusMatch;
+  readonly second: BusMatch;
+  readonly totalCents: number;
+}
+
+/**
+ * Finds journeys that change buses at a terminal. For each terminal it takes the cheapest bus
+ * from the start to the terminal and the cheapest from the terminal to the end. Terminals that
+ * are themselves the start or end are skipped, since that is a direct bus, not a transfer.
+ */
+export function findBusTransfers(network: BusNetwork, from: string, to: string): BusTransfer[] {
+  const transfers: BusTransfer[] = [];
+  for (const terminal of network.terminals) {
+    const hub = terminalPlaceName(terminal);
+    if (samePlace(hub, from) || samePlace(hub, to)) continue;
+    const first = findBusMatchesByPlaceNames(network, from, hub)[0];
+    const second = findBusMatchesByPlaceNames(network, hub, to)[0];
+    if (first === undefined || second === undefined) continue;
+    transfers.push({
+      terminal,
+      first,
+      second,
+      totalCents: first.route.adultFare.cents + second.route.adultFare.cents,
+    });
+  }
+  return transfers.sort((a, b) => a.totalCents - b.totalCents);
 }
 
 function walkOf(match: BusMatch): number {

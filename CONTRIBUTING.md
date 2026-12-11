@@ -26,6 +26,8 @@ npm run check
 
 ## Where code goes
 
+`apps/api` is planned and not in the repository yet; the rows below describe where it will live.
+
 | You are changing...                  | Put it in                                |
 | ------------------------------------ | ---------------------------------------- |
 | A fare, a rule, a policy, matching   | `packages/domain/src/<area>/`            |

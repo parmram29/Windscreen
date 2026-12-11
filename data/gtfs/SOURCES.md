@@ -26,7 +26,7 @@ This folder is Grenada's public bus network in [GTFS Schedule](https://gtfs.org/
 
 Each of these is open until someone confirms it on the ground or from the Commission's own schedule.
 
-- **Route shapes are missing.** Without the road each bus follows, the app matches buses by the places a route names. `packages/domain/scripts/import-osm-shapes.ts` fills `shapes.txt` from OpenStreetMap; it has not been run yet.
+- **Route shapes are missing.** Without the road each bus follows, the app matches buses by the places a route names. An import of `shapes.txt` from OpenStreetMap is planned; the script does not exist yet.
 - **Terminal coordinates are town centres**, not the terminals themselves.
 - **No trips or timetables.** Grenada's buses leave when full, not on a timetable, so `trips.txt`, `stop_times.txt` and `calendar.txt` are left out. Strict GTFS validators will report them missing.
 - **Via places are in the order the schedule names them**, which is not always the order the bus passes them.
