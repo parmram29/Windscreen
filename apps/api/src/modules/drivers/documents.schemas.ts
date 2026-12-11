@@ -84,6 +84,9 @@ export function toLinkView(link: SignedLink): z.infer<typeof LinkView> {
   return { ...link, headers: { ...link.headers }, expiresAt: link.expiresAt.toISOString() };
 }
 
+/** Why staff suspended a driver. The driver sees it, so write it for them. */
+export const SuspendBody = z.strictObject({ reason: z.string().trim().min(1).max(500) });
+
 export const DriverProfileView = z.object({
   userId: z.string(),
   tier: z.enum(['standard', 'xl', 'deluxe']),

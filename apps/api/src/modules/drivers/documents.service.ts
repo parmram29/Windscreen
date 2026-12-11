@@ -169,6 +169,18 @@ export class DocumentService {
     if (document?.status !== 'pending_review') {
       throw new DomainError('NOT_FOUND', 'No document waiting for review has that id');
     }
+    // Separation of duties: nobody vouches for their own licence or insurance.
+    if (document.userId === reviewer.userId) {
+      await this.#deps.audit.record({
+        actor: reviewer,
+        action: `driver_document.${decision.status}`,
+        target: { type: 'driver_document', id: documentId },
+        outcome: 'failure',
+        requestId,
+        metadata: { reason: 'own_document' },
+      });
+      throw new DomainError('FORBIDDEN', 'Another staff member must review your own documents');
+    }
 
     let expiresOn: string | null = null;
     if (decision.status === 'accepted' && EXPIRING_DOCUMENTS.has(document.kind)) {

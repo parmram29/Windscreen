@@ -31,11 +31,16 @@ official document says.
    in-person check, and it creates the driver record in the same transaction.
 5. **Standing is re-checked daily.** A job (`npm run job:driver-compliance`) suspends a driver
    whose document has lapsed or whose yearly in-person check is overdue, and reinstates them once
-   it is fixed. Accepting a renewed document re-checks at once. The job never lifts a suspension
-   staff made. It also lists drivers whose documents run out within 30 days, for reminders.
-6. **Only drivers in good standing see or take requests**, and only for their own tier. Driver
+   it is fixed. Accepting a renewed document re-checks at once. Staff can also suspend a driver
+   at once with a reason the driver sees (`POST /v1/admin/drivers/:userId/suspend`). The job never
+   lifts that; only staff can (`/reinstate`), and the driver goes back on the road only if their
+   documents and yearly check are also in order. It also lists drivers whose documents run out within 30 days, for reminders.
+6. **Nobody vets themselves.** Staff cannot decide their own application, review their own
+   documents, or record, suspend or reinstate their own driver record. Each attempt is refused
+   with 403 and kept in the audit log.
+7. **Only drivers in good standing see or take requests**, and only for their own tier. Driver
    status comes from the driver record, never from a role in the access token.
-7. **Identity checks are designed, not yet switched on.** `shouldAskForIdentityCheck` decides when
+8. **Identity checks are designed, not yet switched on.** `shouldAskForIdentityCheck` decides when
    to ask: always for a driver never checked, never twice within 24 hours, at random (10%) when a
    driver goes online, and always after 14 days. Comparing the selfie with the accepted driver
    photo needs a face-matching provider, which is an open decision.

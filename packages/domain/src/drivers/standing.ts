@@ -24,7 +24,12 @@ export const PROPOSED_COMPLIANCE_POLICY: CompliancePolicy = Object.freeze({
 });
 
 export type StandingIssueCode =
-  'DOCUMENT_MISSING' | 'DOCUMENT_EXPIRED' | 'EXPIRY_MISSING' | 'REVERIFICATION_DUE';
+  | 'DOCUMENT_MISSING'
+  | 'DOCUMENT_EXPIRED'
+  | 'EXPIRY_MISSING'
+  | 'REVERIFICATION_DUE'
+  /** Set by a staff member, never by the checks below; only staff can lift it. */
+  | 'SUSPENDED_BY_STAFF';
 
 export interface StandingIssue {
   readonly code: StandingIssueCode;

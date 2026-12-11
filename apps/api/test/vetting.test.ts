@@ -215,6 +215,62 @@ describe('ongoing compliance', () => {
     expect(unknown.statusCode).toBe(404);
   });
 
+  const admin = (sub = 'staff-1') => asUser(t, sub, ['admin', 'rider']);
+  const staffAction = async (action: string, sub: string, by = 'staff-1', payload?: object) =>
+    t.app.inject({
+      method: 'POST',
+      url: `/v1/admin/drivers/${sub}/${action}`,
+      headers: await admin(by),
+      ...(payload === undefined ? {} : { payload }),
+    });
+
+  it('lets staff suspend a driver, which only staff can lift', async () => {
+    await approveDriver(t, 'driver-1');
+    const suspended = await staffAction('suspend', 'driver-1', 'staff-1', {
+      reason: 'Complaint under investigation',
+    });
+    expect(suspended.json()).toMatchObject({
+      status: 'suspended',
+      suspendedBy: 'staff',
+      suspensionReasons: [{ code: 'SUSPENDED_BY_STAFF', message: 'Complaint under investigation' }],
+    });
+    expect((await openRequests('driver-1')).statusCode).toBe(422);
+
+    // The daily check finds nothing wrong with the documents but leaves the suspension alone.
+    expect((await t.compliance.sweep('test')).reinstated).toEqual([]);
+    expect((await openRequests('driver-1')).statusCode).toBe(422);
+
+    const reinstated = await staffAction('reinstate', 'driver-1');
+    expect(reinstated.json()).toMatchObject({ status: 'active', suspendedBy: null });
+    expect((await openRequests('driver-1')).statusCode).toBe(200);
+    expect((await staffAction('reinstate', 'driver-1')).statusCode).toBe(404);
+  });
+
+  it('keeps a reinstated driver off the road while a document has lapsed', async () => {
+    await approveDriver(t, 'driver-1');
+    await staffAction('suspend', 'driver-1', 'staff-1', { reason: 'Checking a complaint' });
+    t.setNow(new Date('2027-10-01T12:00:00Z'));
+    const res = await staffAction('reinstate', 'driver-1');
+    expect(res.json()).toMatchObject({ status: 'suspended', suspendedBy: 'compliance' });
+    expect(res.json().suspensionReasons[0].code).toBe('DOCUMENT_EXPIRED');
+  });
+
+  it('does not let staff act on their own driver record or documents', async () => {
+    await approveDriver(t, 'staff-2');
+    for (const action of ['suspend', 'reinstate', 'reverified']) {
+      const res = await staffAction(action, 'staff-2', 'staff-2', { reason: 'x' });
+      expect(res.statusCode).toBe(403);
+    }
+    const own = await uploadDocument(t, 'staff-2', 'driving_licence');
+    const review = await t.app.inject({
+      method: 'POST',
+      url: `/v1/admin/drivers/documents/${own}/review`,
+      headers: await admin('staff-2'),
+      payload: { status: 'accepted', expiresOn: '2030-01-01', note: 'Mine' },
+    });
+    expect(review.statusCode).toBe(403);
+  });
+
   it('keeps people who are not approved drivers away from ride requests', async () => {
     expect((await openRequests('rider-1')).statusCode).toBe(422);
   });

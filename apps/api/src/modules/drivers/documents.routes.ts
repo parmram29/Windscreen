@@ -13,6 +13,7 @@ import {
   LinkView,
   ReviewDocumentView,
   ReviewQueueQuery,
+  SuspendBody,
   toDocumentView,
   toLinkView,
   toReviewDocumentView,
@@ -172,6 +173,48 @@ export function documentRoutes(deps: DocumentRoutesDeps) {
       },
       async (request) => {
         const profile = await deps.compliance.recordReverification(
+          await app.authenticate(request),
+          request.params.userId,
+          request.id,
+        );
+        return { ...profile, suspensionReasons: [...profile.suspensionReasons] };
+      },
+    );
+
+    app.post(
+      '/admin/drivers/:userId/suspend',
+      {
+        preHandler: admin,
+        schema: {
+          summary: 'Suspend a driver at once; only staff can lift it',
+          params: DriverIdParams,
+          body: SuspendBody,
+          response: { 200: DriverProfileView },
+        },
+      },
+      async (request) => {
+        const profile = await deps.compliance.suspend(
+          await app.authenticate(request),
+          request.params.userId,
+          request.body.reason,
+          request.id,
+        );
+        return { ...profile, suspensionReasons: [...profile.suspensionReasons] };
+      },
+    );
+
+    app.post(
+      '/admin/drivers/:userId/reinstate',
+      {
+        preHandler: admin,
+        schema: {
+          summary: 'Lift a staff suspension, if the driver is otherwise in good standing',
+          params: DriverIdParams,
+          response: { 200: DriverProfileView },
+        },
+      },
+      async (request) => {
+        const profile = await deps.compliance.reinstate(
           await app.authenticate(request),
           request.params.userId,
           request.id,
