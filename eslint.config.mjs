@@ -55,7 +55,7 @@ export default tseslint.config(
   },
   {
     // Command-line entry points report to the terminal.
-    files: ['apps/api/src/infra/db/migrate.ts'],
+    files: ['apps/api/src/infra/db/migrate.ts', 'apps/api/src/jobs/*.ts'],
     rules: { 'no-console': 'off' },
   },
   {

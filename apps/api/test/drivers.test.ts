@@ -1,6 +1,7 @@
 import { generateKeyPair, SignJWT } from 'jose';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AUDIENCE, createTestApp, ISSUER, type TestApp } from './harness.ts';
+import { decide, vetDocuments } from './flows.ts';
 
 let t: TestApp;
 beforeEach(async () => {
@@ -148,23 +149,31 @@ describe('staff review', () => {
     expect(queue.json().items).toHaveLength(1);
     expect(queue.json().items[0].application.plateNumber).toBe('H 1234');
 
-    const decide = () =>
-      t.app.inject({
-        method: 'POST',
-        url: `/v1/admin/drivers/applications/${submitted.id as string}/decision`,
-        headers: admin,
-        payload: { status: 'approved', reason: 'Documents checked in person' },
-      });
-    const first = await decide();
+    const approve = () => decide(t, submitted.id as string, 'approved');
+
+    // Approval waits until staff have accepted every required document.
+    const blocked = await approve();
+    expect(blocked.statusCode).toBe(422);
+    expect(blocked.json<{ errors: { path: string }[] }>().errors.map((e) => e.path)).toEqual([
+      'driving_licence',
+      'vehicle_registration',
+      'hire_insurance',
+      'driver_photo',
+      'owner_permission',
+    ]);
+
+    await vetDocuments(t, 'driver-1');
+    const first = await approve();
     expect(first.statusCode).toBe(200);
     expect(first.json()).toMatchObject({
       status: 'approved',
       decisionReason: 'Documents checked in person',
     });
-    expect((await decide()).statusCode).toBe(404);
+    expect((await approve()).statusCode).toBe(404);
 
-    expect(await t.auditActions()).toEqual([
+    expect((await t.auditActions()).filter((a) => a.startsWith('driver_application.'))).toEqual([
       'driver_application.submitted',
+      'driver_application.approval_blocked',
       'driver_application.approved',
       'driver_application.approved',
     ]);
