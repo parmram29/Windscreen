@@ -1,0 +1,9 @@
+fare_id,price,currency_type,payment_method,transfers,agency_id
+adult-300,3.00,XCD,0,0,GTC
+adult-350,3.50,XCD,0,0,GTC
+adult-400,4.00,XCD,0,0,GTC
+adult-425,4.25,XCD,0,0,GTC
+adult-450,4.50,XCD,0,0,GTC
+adult-550,5.50,XCD,0,0,GTC
+adult-700,7.00,XCD,0,0,GTC
+adult-750,7.50,XCD,0,0,GTC

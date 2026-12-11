@@ -1,0 +1,41 @@
+{
+  "name": "windscreen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Grenada's zone buses and zero-commission taxis in one search.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev:api": "npm run dev --workspace @windscreen/api",
+    "dev:web": "npm run dev --workspace @windscreen/web",
+    "lint": "eslint . --max-warnings=0 && npm run lint --workspace @windscreen/web",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "audit:deps": "npm audit --audit-level=moderate",
+    "gtfs:validate": "npm run gtfs:validate --workspace @windscreen/domain",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run gtfs:validate && npm run audit:deps"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "9.39.5",
+    "eslint-plugin-security": "4.2.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

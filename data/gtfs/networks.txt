@@ -1,0 +1,13 @@
+network_id,network_name
+zone-1,Zone 1 (Gold)
+zone-2,Zone 2 (Orange)
+zone-3,Zone 3 (Purple)
+zone-4,Zone 4 (Bright green)
+zone-5,Zone 5 (Yellow)
+zone-6,Zone 6 (White)
+zone-7,Zone 7 (Red)
+zone-8,Zone 8 (Blue)
+zone-9,Zone 9 (Pink)
+zone-C10,Carriacou South (Red)
+zone-C11,Carriacou North (Yellow)
+zone-C12,Carriacou East (Not yet confirmed)

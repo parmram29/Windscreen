@@ -1,0 +1,179 @@
+route_id,place_name,place_sequence,place_role
+R1C,St. George's,0,origin
+R1C,Lagoon Road,1,via
+R1C,Grand Anse,2,via
+R1C,Calliste,3,destination
+R1GA,St. George's,0,origin
+R1GA,Grand Anse,1,via
+R1GA,Calliste,2,via
+R1GA,Grand Anse Valley,3,destination
+R1GAB,St. George's,0,origin
+R1GAB,Belmont,1,via
+R1GAB,Grand Anse,2,via
+R1GAB,Grand Anse Valley,3,destination
+R2EM,St. George's,0,origin
+R2EM,Calivigny,1,via
+R2EM,Westerhall,2,via
+R2EM,Grenville,3,destination
+R2W,St. George's,0,origin
+R2W,Springs,1,via
+R2W,Woodlands,2,via
+R2W,Woburn,3,destination
+R2WB,St. George's,0,origin
+R2WB,Springs,1,via
+R2WB,Woodlands,2,via
+R2WB,Grand Anse Valley,3,destination
+R3,St. George's,0,origin
+R3,Richmond Hill,1,via
+R3,Morne Jaloux,2,via
+R3,Calivigny,3,via
+R3,Marian,4,destination
+R4B,St. George's,0,origin
+R4B,St. Paul's,1,via
+R4B,Perdmontemps,2,via
+R4B,Beaton,3,destination
+R4BR,St. George's,0,origin
+R4BR,St. Paul's,1,via
+R4BR,Perdmontemps,2,via
+R4BR,Beaton Junction,3,via
+R4BR,Redgate,4,destination
+R4G,St. George's,0,origin
+R4G,Beaton,1,via
+R4G,Pomme Rose,2,via
+R4G,LaTante,3,via
+R4G,Grenville,4,destination
+R4L,St. George's,0,origin
+R4L,St. Paul's,1,via
+R4L,LaBorie,2,destination
+R4M,St. George's,0,origin
+R4M,St. Paul's,1,via
+R4M,Mardi Gras,2,destination
+R4PW,St. George's,0,origin
+R4PW,St. Paul's,1,via
+R4PW,Perdmontemps,2,via
+R4PW,Windsor Forest,3,destination
+R4V,St. George's,0,origin
+R4V,St. Paul's,1,via
+R4V,Perdmontemps,2,via
+R4V,Vincennes,3,destination
+R4W,St. George's,0,origin
+R4W,St. Paul's,1,via
+R4W,Morne Delice,2,via
+R4W,Old Westerhall,3,destination
+R4WF,St. George's,0,origin
+R4WF,St. Paul's,1,via
+R4WF,Morne Delice,2,via
+R4WF,Old Westerhall,3,destination
+R5G,St. George's,0,origin
+R5G,Grand Roy,1,via
+R5G,Concord,2,via
+R5G,Gouyave,3,destination
+R5S,St. George's,0,origin
+R5S,Gouyave,1,via
+R5S,Victoria,2,via
+R5S,Sauteurs,3,destination
+R5V,St. George's,0,origin
+R5V,Grand Roy,1,via
+R5V,Gouyave,2,via
+R5V,Victoria,3,destination
+R6,St. George's,0,origin
+R6,Grand Etang,1,via
+R6,Birchgrove,2,via
+R6,Grenville,3,destination
+R7B,St. George's,0,origin
+R7B,Beaulieu,1,via
+R7B,Boca,2,via
+R7B,Vendomme,3,destination
+R7D,St. George's,0,origin
+R7D,River Road,1,via
+R7D,Queen's Park,2,via
+R7D,Darbeau,3,destination
+R7L,St. George's,0,origin
+R7L,River Road,1,via
+R7L,Mt. Gay,2,via
+R7L,La Mode,3,destination
+R7M,St. George's,0,origin
+R7M,River Road,1,via
+R7M,Tempe,2,via
+R7M,Mt. Parnassus,3,destination
+R7W,St. George's,0,origin
+R7W,Annandale,1,via
+R7W,New Hampshire,2,via
+R7W,Willis,3,destination
+R8B,St. George's,0,origin
+R8B,Happy Hill,1,via
+R8B,Beausejour,2,via
+R8B,Brizan,3,destination
+R8F,St. George's,0,origin
+R8F,Cherry Hill,1,via
+R8F,Fontenoy,2,destination
+R8H,St. George's,0,origin
+R8H,Cherry Hill,1,via
+R8H,Fontenoy,2,via
+R8H,Happy Hill,3,destination
+R8M,St. George's,0,origin
+R8M,Cherry Hill,1,via
+R8M,Fontenoy,2,via
+R8M,Mt. Moritz,3,destination
+R9BG,Grenville,0,origin
+R9BG,Grand Bras,1,via
+R9BG,Birchgrove,2,destination
+R9BR,Grenville,0,origin
+R9BR,River Sallee,1,via
+R9BR,Bathway,2,destination
+R9H,Grenville,0,origin
+R9H,Tivoli,1,via
+R9H,Hermitage,2,destination
+R9LD,Grenville,0,origin
+R9LD,LaDigue,1,destination
+R9LP,Grenville,0,origin
+R9LP,Tivoli,1,via
+R9LP,LaPoterie,2,destination
+R9M,Grenville,0,origin
+R9M,Soubise,1,via
+R9M,Marquis,2,via
+R9M,Mt. Carmel,3,via
+R9M,Munich,4,destination
+R9MB,Grenville,0,origin
+R9MB,Mirabeau,1,via
+R9MB,Byelands,2,destination
+R9PE,Grenville,0,origin
+R9PE,Paradise,1,via
+R9PE,Simon,2,via
+R9PE,Pearls,3,destination
+R9PLF,Grenville,0,origin
+R9PLF,LaFillette,1,via
+R9PLF,Paraclete,2,destination
+R9PMH,Grenville,0,origin
+R9PMH,Mt. Horne,1,via
+R9PMH,Paraclete,2,destination
+R9R,Grenville,0,origin
+R9R,Mt. Rose,1,via
+R9R,River Sallee,2,via
+R9R,Rose Hill,3,destination
+R9SH,Grenville,0,origin
+R9SH,Hermitage,1,via
+R9SH,Sauteurs,2,destination
+R9SJ,Grenville,0,origin
+R9SJ,LaDigue,1,via
+R9SJ,St. James,2,destination
+R9SP,Grenville,0,origin
+R9SP,Paradise,1,via
+R9SP,Mt. Rose,2,via
+R9SP,River Sallee,3,via
+R9SP,Sauteurs,4,destination
+R9T,Grenville,0,origin
+R9T,Forde,1,via
+R9T,Telescope,2,destination
+R9U,Grenville,0,origin
+R9U,LaDigue,1,via
+R9U,Union,2,destination
+R9UB,Grenville,0,origin
+R9UB,Belair,1,via
+R9UB,Upper St. John,2,destination
+R10,Carriacou,0,origin
+R10,Carriacou South,1,destination
+R11,Carriacou,0,origin
+R11,Carriacou North,1,destination
+R12,Carriacou,0,origin
+R12,Carriacou East,1,destination

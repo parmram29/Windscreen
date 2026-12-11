@@ -1,0 +1,50 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_color,route_text_color
+R1C,GTC,1C,"St. George's - Calliste via Lagoon Road, Grand Anse","Zone 1, Gold windscreen sticker",3,D4A017,000000
+R1GA,GTC,1GA,"St. George's - Grand Anse Valley via Grand Anse, Calliste","Zone 1, Gold windscreen sticker",3,D4A017,000000
+R1GAB,GTC,1GAB,"St. George's - Grand Anse Valley via Belmont, Grand Anse","Zone 1, Gold windscreen sticker",3,D4A017,000000
+R2EM,GTC,2EM,"St. George's - Grenville via Calivigny, Westerhall","Zone 2, Orange windscreen sticker",3,F28C28,000000
+R2W,GTC,2W,"St. George's - Woburn via Springs, Woodlands","Zone 2, Orange windscreen sticker",3,F28C28,000000
+R2WB,GTC,2WB,"St. George's - Grand Anse Valley via Springs, Woodlands","Zone 2, Orange windscreen sticker",3,F28C28,000000
+R3,GTC,3,"St. George's - Marian via Richmond Hill, Morne Jaloux, Calivigny","Zone 3, Purple windscreen sticker",3,6A3D9A,FFFFFF
+R4B,GTC,4B,"St. George's - Beaton via St. Paul's, Perdmontemps","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4BR,GTC,4BR,"St. George's - Redgate via St. Paul's, Perdmontemps, Beaton Junction","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4G,GTC,4G,"St. George's - Grenville via Beaton, Pomme Rose, LaTante","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4L,GTC,4L,St. George's - LaBorie via St. Paul's,"Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4M,GTC,4M,St. George's - Mardi Gras via St. Paul's,"Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4PW,GTC,4PW,"St. George's - Windsor Forest via St. Paul's, Perdmontemps","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4V,GTC,4V,"St. George's - Vincennes via St. Paul's, Perdmontemps","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4W,GTC,4W,"St. George's - Old Westerhall via St. Paul's, Morne Delice","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R4WF,GTC,4WF,"St. George's - Old Westerhall via St. Paul's, Morne Delice","Zone 4, Bright green windscreen sticker",3,2EB82E,000000
+R5G,GTC,5G,"St. George's - Gouyave via Grand Roy, Concord","Zone 5, Yellow windscreen sticker",3,FFD700,000000
+R5S,GTC,5S,"St. George's - Sauteurs via Gouyave, Victoria","Zone 5, Yellow windscreen sticker",3,FFD700,000000
+R5V,GTC,5V,"St. George's - Victoria via Grand Roy, Gouyave","Zone 5, Yellow windscreen sticker",3,FFD700,000000
+R6,GTC,6,"St. George's - Grenville via Grand Etang, Birchgrove","Zone 6, White windscreen sticker",3,FFFFFF,000000
+R7B,GTC,7B,"St. George's - Vendomme via Beaulieu, Boca","Zone 7, Red windscreen sticker",3,D62728,FFFFFF
+R7D,GTC,7D,"St. George's - Darbeau via River Road, Queen's Park","Zone 7, Red windscreen sticker",3,D62728,FFFFFF
+R7L,GTC,7L,"St. George's - La Mode via River Road, Mt. Gay","Zone 7, Red windscreen sticker",3,D62728,FFFFFF
+R7M,GTC,7M,"St. George's - Mt. Parnassus via River Road, Tempe","Zone 7, Red windscreen sticker",3,D62728,FFFFFF
+R7W,GTC,7W,"St. George's - Willis via Annandale, New Hampshire","Zone 7, Red windscreen sticker",3,D62728,FFFFFF
+R8B,GTC,8B,"St. George's - Brizan via Happy Hill, Beausejour","Zone 8, Blue windscreen sticker",3,1F5FBF,FFFFFF
+R8F,GTC,8F,St. George's - Fontenoy via Cherry Hill,"Zone 8, Blue windscreen sticker",3,1F5FBF,FFFFFF
+R8H,GTC,8H,"St. George's - Happy Hill via Cherry Hill, Fontenoy","Zone 8, Blue windscreen sticker",3,1F5FBF,FFFFFF
+R8M,GTC,8M,"St. George's - Mt. Moritz via Cherry Hill, Fontenoy","Zone 8, Blue windscreen sticker",3,1F5FBF,FFFFFF
+R9BG,GTC,9BG,Grenville - Birchgrove via Grand Bras,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9BR,GTC,9BR,Grenville - Bathway via River Sallee,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9H,GTC,9H,Grenville - Hermitage via Tivoli,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9LD,GTC,9LD,Grenville - LaDigue,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9LP,GTC,9LP,Grenville - LaPoterie via Tivoli,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9M,GTC,9M,"Grenville - Munich via Soubise, Marquis, Mt. Carmel","Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9MB,GTC,9MB,Grenville - Byelands via Mirabeau,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9PE,GTC,9PE,"Grenville - Pearls via Paradise, Simon","Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9PLF,GTC,9PLF,Grenville - Paraclete via LaFillette,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9PMH,GTC,9PMH,Grenville - Paraclete via Mt. Horne,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9R,GTC,9R,"Grenville - Rose Hill via Mt. Rose, River Sallee","Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9SH,GTC,9SH,Grenville - Sauteurs via Hermitage,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9SJ,GTC,9SJ,Grenville - St. James via LaDigue,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9SP,GTC,9SP,"Grenville - Sauteurs via Paradise, Mt. Rose, River Sallee","Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9T,GTC,9T,Grenville - Telescope via Forde,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9U,GTC,9U,Grenville - Union via LaDigue,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R9UB,GTC,9UB,Grenville - Upper St. John via Belair,"Zone 9, Pink windscreen sticker",3,F48FB1,000000
+R10,GTC,10,Carriacou - Carriacou South,"Carriacou South, Red windscreen sticker",3,D62728,FFFFFF
+R11,GTC,11,Carriacou - Carriacou North,"Carriacou North, Yellow windscreen sticker",3,FFD700,000000
+R12,GTC,12,Carriacou - Carriacou East,"Carriacou East, Not yet confirmed windscreen sticker",3,9E9E9E,000000

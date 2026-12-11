@@ -1,0 +1,4 @@
+stop_id,stop_name,stop_desc,stop_lat,stop_lon,location_type
+T-STG,St. George's Bus Terminal,"Melville Street. Zones 1-8 leave here. Position is the town centre from Wikipedia, not a survey of the terminal.",12.05250,-61.75306,1
+T-GRV,Grenville Bus Terminal,"Zones 2, 6 and 9 leave here. Position is the town centre from Wikipedia, not a survey of the terminal.",12.11917,-61.62639,1
+T-SAU,Sauteurs Bus Terminal,"Zones 5 and 9 leave here. Position is the town centre from Wikipedia, not a survey of the terminal.",12.21833,-61.63917,1
