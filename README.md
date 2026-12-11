@@ -11,14 +11,16 @@ service fee and keep the whole fare.
 
 ## What's in v1
 
-| Area     | What it does                                                                                                                                  |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Buses    | All 49 GTC routes in 12 zones (9 mainland, 3 Carriacou) and the 3 mainland terminals. Finds the bus and zone to flag from your location.      |
-| Fares    | Official bus fares from 1 January 2027, plus the EC$1 Sunday and public-holiday surcharge.                                                    |
-| Taxis    | Standard, XL and Deluxe tiers. Every quote lists base, per km and per minute. Commission is always zero.                                      |
-| Booking  | Pets, splitting the fare between riders, booking for someone else, scheduled rides, hourly hire.                                              |
-| Drivers  | Sign-up checks: plate matches the registration, insurance covers hire, owner's permission for rented cars. Make, model and year set the tier. |
-| Planning | Bus only, taxi only, or a taxi to a terminal and a bus from there when no single bus fits.                                                    |
+| Area     | What it does                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Buses    | All 49 GTC routes in 12 zones (9 mainland, 3 Carriacou) and the 3 mainland terminals. Finds the bus and zone to flag from your location.                     |
+| Fares    | Official bus fares from 1 January 2027, plus the EC$1 Sunday and public-holiday surcharge.                                                                   |
+| Taxis    | Standard, XL and Deluxe tiers. Every quote lists base, per km and per minute. Commission is always zero.                                                     |
+| Booking  | Pets, splitting the fare between riders, booking for someone else, scheduled rides, hourly hire.                                                             |
+| Drivers  | Sign-up checks: plate matches the registration, insurance covers hire, owner's permission for rented cars. Make, model and year set the tier.                |
+| Vetting  | Staff check uploaded licence, registration, insurance, owner's letter and driver photo. Lapsed documents suspend a driver automatically.                     |
+| Rides    | Request, accept, arrive, start with the rider's 4-digit PIN, complete or cancel. Live location during the ride only; share the trip with up to three people. |
+| Planning | Bus only, taxi only, or a taxi to a terminal and a bus from there when no single bus fits.                                                                   |
 
 Later: parcel delivery, corporate accounts, the SGU shuttle tracker, offline maps.
 
@@ -84,6 +86,11 @@ taxi tier is "not priced yet" instead of showing a made-up number.
 | Tier policy (vehicle age, seats)                                     | `PROPOSED_TIER_POLICY` in the domain package                     |
 | Booking policy (lead time, pet limit)                                | `DEFAULT_BOOKING_POLICY` in the domain package                   |
 | Public-holiday calendar                                              | `publicHolidays` in `apps/api/src/container.ts`                  |
+| Document storage provider (private bucket, malware scan)             | `DocumentStore` in `apps/api/src/modules/drivers`                |
+| Face-matching provider for driver selfie checks                      | `PROPOSED_IDENTITY_CHECK_POLICY` in the domain package           |
+| Re-check interval and expiry warning for drivers                     | `PROPOSED_COMPLIANCE_POLICY` in the domain package               |
+| Police certificate of character for drivers                          | not modelled (see ADR 0006)                                      |
+| How long ride records and driver documents are kept                  | not decided (see ADR 0006 and 0007)                              |
 | Road shapes for each bus route                                       | `data/gtfs/shapes.txt` (import from OpenStreetMap)               |
 | Zone 12 sticker colour, route 3 terminus, student fares              | `data/gtfs/SOURCES.md`                                           |
 

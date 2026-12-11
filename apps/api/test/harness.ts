@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import {
+  PROPOSED_COMPLIANCE_POLICY,
   PROPOSED_TIER_POLICY,
   straightLineEstimator,
   UNSET_PRICING,
@@ -16,8 +17,15 @@ import { schema } from '../src/infra/db/schema.ts';
 import { readBusNetwork } from '../src/infra/gtfs/read-feed.ts';
 import type { FastifyZodInstance } from '../src/http/types.ts';
 import { DatabaseAuditLog } from '../src/modules/audit/audit.service.ts';
+import { ComplianceService } from '../src/modules/drivers/compliance.service.ts';
+import type { DocumentStore, StoredObject } from '../src/modules/drivers/document-store.ts';
+import { DrizzleDriverDocumentRepository } from '../src/modules/drivers/documents.repository.ts';
+import { DocumentService } from '../src/modules/drivers/documents.service.ts';
+import { DrizzleDriverProfileRepository } from '../src/modules/drivers/driver-profiles.repository.ts';
 import { DrizzleDriverApplicationRepository } from '../src/modules/drivers/drivers.repository.ts';
 import { DriverService } from '../src/modules/drivers/drivers.service.ts';
+import { DrizzleRideRepository } from '../src/modules/rides/rides.repository.ts';
+import { RideService } from '../src/modules/rides/rides.service.ts';
 import { TripService } from '../src/modules/trips/trips.service.ts';
 
 export const ISSUER = 'https://auth.test.windscreen.invalid';
@@ -65,36 +73,104 @@ export async function createTestTokens(): Promise<TestTokens> {
   };
 }
 
+/**
+ * Stands in for the private document bucket. `objects` is what has "arrived" at each key, so a
+ * test can simulate an upload, or a different file arriving than the one declared.
+ */
+export class FakeDocumentStore implements DocumentStore {
+  public readonly objects = new Map<string, StoredObject>();
+
+  public createUploadUrl(input: { key: string; contentType: string; sha256: string }) {
+    return Promise.resolve({
+      url: `https://storage.test.windscreen.invalid/${input.key}?signature=test`,
+      method: 'PUT' as const,
+      headers: { 'content-type': input.contentType, 'x-checksum-sha256': input.sha256 },
+      expiresAt: new Date(NOW.getTime() + 300_000),
+    });
+  }
+
+  public inspect(key: string): Promise<StoredObject | null> {
+    return Promise.resolve(this.objects.get(key) ?? null);
+  }
+
+  public createViewUrl(key: string) {
+    return Promise.resolve({
+      url: `https://storage.test.windscreen.invalid/${key}?view=test`,
+      method: 'GET' as const,
+      headers: {},
+      expiresAt: new Date(NOW.getTime() + 60_000),
+    });
+  }
+}
+
 export interface TestApp {
   readonly app: FastifyZodInstance;
   readonly db: Database;
   readonly tokens: TestTokens;
+  readonly store: FakeDocumentStore;
+  readonly compliance: ComplianceService;
+  /** Moves the test clock. */
+  setNow(date: Date): void;
   auditActions(): Promise<string[]>;
   close(): Promise<void>;
 }
 
 export async function createTestApp(
-  options: { pricing?: TaxiPricing; searchRequestsPerMinute?: number } = {},
+  options: {
+    pricing?: TaxiPricing;
+    searchRequestsPerMinute?: number;
+    store?: DocumentStore;
+  } = {},
 ): Promise<TestApp> {
   const database = await createTestDatabase();
   const tokens = await createTestTokens();
   const audit = new DatabaseAuditLog(database.db);
   const network = await readBusNetwork(GTFS_DIR);
-  const now = (): Date => NOW;
+  let clock = NOW;
+  const now = (): Date => clock;
+  const pricing = options.pricing ?? UNSET_PRICING;
+  const store = new FakeDocumentStore();
+  const documentRepository = new DrizzleDriverDocumentRepository(database.db);
+  const profiles = new DrizzleDriverProfileRepository(database.db);
+  const compliance = new ComplianceService({
+    profiles,
+    documents: documentRepository,
+    audit,
+    policy: PROPOSED_COMPLIANCE_POLICY,
+    now,
+  });
 
   const app = await buildApp({
     network,
     trips: new TripService({
       network,
-      pricing: options.pricing ?? UNSET_PRICING,
+      pricing,
       estimator: straightLineEstimator,
       publicHolidays: new Set(),
       now,
     }),
     drivers: new DriverService({
       repository: new DrizzleDriverApplicationRepository(database.db),
+      documents: documentRepository,
       audit,
       tierPolicy: PROPOSED_TIER_POLICY,
+      compliancePolicy: PROPOSED_COMPLIANCE_POLICY,
+      now,
+    }),
+    documents: new DocumentService({
+      documents: documentRepository,
+      store: options.store ?? store,
+      compliance,
+      audit,
+      now,
+    }),
+    compliance,
+    rides: new RideService({
+      rides: new DrizzleRideRepository(database.db),
+      profiles,
+      estimator: straightLineEstimator,
+      pricing,
+      audit,
       now,
     }),
     audit,
@@ -119,6 +195,11 @@ export async function createTestApp(
     app,
     db: database.db,
     tokens,
+    store,
+    compliance,
+    setNow: (date: Date) => {
+      clock = date;
+    },
     auditActions: async () => {
       const result: unknown = await database.db.execute(
         sql`SELECT action FROM audit_events ORDER BY id`,

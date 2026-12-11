@@ -18,3 +18,8 @@ export * from './taxi/booking-options.ts';
 export * from './taxi/pricing.ts';
 export * from './taxi/quote.ts';
 export * from './taxi/tiers.ts';
+export * from './drivers/documents.ts';
+export * from './drivers/identity-check.ts';
+export * from './drivers/standing.ts';
+export * from './rides/location-sharing.ts';
+export * from './rides/ride.ts';

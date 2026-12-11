@@ -1,7 +1,9 @@
 import {
   assessDriverApplication,
+  assessStanding,
   DomainError,
   grenadaDate,
+  type CompliancePolicy,
   type DriverApplication,
   type TierPolicy,
 } from '@windscreen/domain';
@@ -13,11 +15,14 @@ import type {
   DriverApplicationRepository,
   StoredApplication,
 } from './drivers.repository.ts';
+import type { DriverDocumentRepository } from './documents.repository.ts';
 
 export interface DriverServiceDeps {
   readonly repository: DriverApplicationRepository;
   readonly audit: AuditLog;
+  readonly documents: DriverDocumentRepository;
   readonly tierPolicy: TierPolicy;
+  readonly compliancePolicy: CompliancePolicy;
   readonly now: () => Date;
 }
 
@@ -91,10 +96,13 @@ export class DriverService {
     requestId: string,
   ): Promise<StoredApplication> {
     await this.#refuseOwnApplication(reviewer, applicationId, decision.status, requestId);
-    const stored = await this.#deps.repository.decide(applicationId, {
-      ...decision,
-      decidedBy: reviewer.userId,
-    });
+    const stored =
+      decision.status === 'approved'
+        ? await this.#approve(reviewer, applicationId, decision.reason, requestId)
+        : await this.#deps.repository.decide(applicationId, {
+            ...decision,
+            decidedBy: reviewer.userId,
+          });
     await this.#deps.audit.record({
       actor: reviewer,
       action: `driver_application.${decision.status}`,
@@ -106,6 +114,49 @@ export class DriverService {
       throw new DomainError('NOT_FOUND', 'No application waiting for review has that id');
     }
     return stored;
+  }
+
+  /**
+   * Approval needs every required document checked and accepted by staff, in date, before the
+   * driver can take a ride. Approving also counts as the first in-person check.
+   */
+  async #approve(
+    reviewer: Principal,
+    applicationId: string,
+    reason: string,
+    requestId: string,
+  ): Promise<StoredApplication | null> {
+    const pending = await this.#deps.repository.findById(applicationId);
+    if (pending?.status !== 'pending') return null;
+
+    const today = grenadaDate(this.#deps.now());
+    const standing = assessStanding(
+      {
+        ownership: pending.application.ownership,
+        documents: await this.#deps.documents.listForUser(pending.userId),
+        verifiedOn: today,
+      },
+      today,
+      this.#deps.compliancePolicy,
+    );
+    if (!standing.canDrive) {
+      await this.#deps.audit.record({
+        actor: reviewer,
+        action: 'driver_application.approval_blocked',
+        target: { type: 'driver_application', id: applicationId },
+        outcome: 'failure',
+        requestId,
+        metadata: { issues: standing.issues.map((i) => `${i.code}:${i.kind ?? '-'}`).join(',') },
+      });
+      throw new DomainError('NOT_ELIGIBLE', 'Some documents still need checking', {
+        violations: standing.issues.map((i) => ({ path: i.kind ?? i.code, message: i.message })),
+      });
+    }
+    return this.#deps.repository.approve(
+      applicationId,
+      { decidedBy: reviewer.userId, reason },
+      today,
+    );
   }
 
   /**

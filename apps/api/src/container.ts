@@ -1,5 +1,9 @@
 import { resolve } from 'node:path';
-import { PROPOSED_TIER_POLICY, straightLineEstimator } from '@windscreen/domain';
+import {
+  PROPOSED_COMPLIANCE_POLICY,
+  PROPOSED_TIER_POLICY,
+  straightLineEstimator,
+} from '@windscreen/domain';
 import { sql } from 'drizzle-orm';
 import { createRemoteJWKSet } from 'jose';
 import pino from 'pino';
@@ -10,8 +14,15 @@ import { connectPostgres, type DatabaseHandle } from './infra/db/database.ts';
 import { readBusNetwork } from './infra/gtfs/read-feed.ts';
 import { GoogleRoutesEstimator } from './infra/maps/google-routes-estimator.ts';
 import { DatabaseAuditLog } from './modules/audit/audit.service.ts';
+import { ComplianceService } from './modules/drivers/compliance.service.ts';
+import { UnconfiguredDocumentStore } from './modules/drivers/document-store.ts';
+import { DrizzleDriverDocumentRepository } from './modules/drivers/documents.repository.ts';
+import { DocumentService } from './modules/drivers/documents.service.ts';
+import { DrizzleDriverProfileRepository } from './modules/drivers/driver-profiles.repository.ts';
 import { DrizzleDriverApplicationRepository } from './modules/drivers/drivers.repository.ts';
 import { DriverService } from './modules/drivers/drivers.service.ts';
+import { DrizzleRideRepository } from './modules/rides/rides.repository.ts';
+import { RideService } from './modules/rides/rides.service.ts';
 import { TripService } from './modules/trips/trips.service.ts';
 
 export interface Container {
@@ -48,10 +59,37 @@ export async function createContainer(env: Env): Promise<Container> {
     publicHolidays: new Set<string>(),
     now,
   });
+  const documentRepository = new DrizzleDriverDocumentRepository(database.db);
+  const profiles = new DrizzleDriverProfileRepository(database.db);
   const drivers = new DriverService({
     repository: new DrizzleDriverApplicationRepository(database.db),
+    documents: documentRepository,
     audit,
     tierPolicy: PROPOSED_TIER_POLICY,
+    compliancePolicy: PROPOSED_COMPLIANCE_POLICY,
+    now,
+  });
+  const compliance = new ComplianceService({
+    profiles,
+    documents: documentRepository,
+    audit,
+    policy: PROPOSED_COMPLIANCE_POLICY,
+    now,
+  });
+  const documents = new DocumentService({
+    documents: documentRepository,
+    // Open item: the storage provider is not chosen, so uploads answer 503 (see README).
+    store: new UnconfiguredDocumentStore(),
+    compliance,
+    audit,
+    now,
+  });
+  const rides = new RideService({
+    rides: new DrizzleRideRepository(database.db),
+    profiles,
+    estimator,
+    pricing,
+    audit,
     now,
   });
 
@@ -61,6 +99,9 @@ export async function createContainer(env: Env): Promise<Container> {
       network,
       trips,
       drivers,
+      documents,
+      compliance,
+      rides,
       audit,
       pingDatabase: async () => {
         await database.db.execute(sql`SELECT 1`);

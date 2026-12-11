@@ -1,5 +1,6 @@
 import { xcd, type TierRates } from '@windscreen/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CORS_METHODS } from '../src/http/plugins/security.ts';
 import { createTestApp, type TestApp } from './harness.ts';
 
 let t: TestApp;
@@ -35,6 +36,35 @@ describe('cross-cutting protections', () => {
       headers: { origin: 'https://evil.example' },
     });
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('lets a browser send every method and header the routes need', async () => {
+    const preflight = await t.app.inject({
+      method: 'OPTIONS',
+      url: '/v1/rides',
+      headers: {
+        origin: 'https://app.windscreen.test',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization,content-type,idempotency-key',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    const allowedHeaders = String(preflight.headers['access-control-allow-headers']).toLowerCase();
+    for (const header of ['authorization', 'content-type', 'idempotency-key']) {
+      expect(allowedHeaders).toContain(header);
+    }
+    const allowedMethods = String(preflight.headers['access-control-allow-methods']);
+    for (const method of ['PUT', 'DELETE']) expect(allowedMethods).toContain(method);
+
+    // Any method a route is registered with must be allowed, or browsers cannot call it.
+    const used = new Set(
+      [...t.app.printRoutes({ commonPrefix: false }).matchAll(/\(([A-Z, ]+)\)/g)].flatMap((match) =>
+        (match[1] ?? '').split(', '),
+      ),
+    );
+    used.delete('HEAD');
+    used.delete('OPTIONS');
+    expect([...used].sort()).toEqual([...CORS_METHODS].sort());
   });
 
   it('answers unknown paths with a problem document', async () => {

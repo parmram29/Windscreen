@@ -13,9 +13,14 @@ import { securityPlugin } from './http/plugins/security.ts';
 import type { FastifyZodInstance } from './http/types.ts';
 import type { AuditLog } from './modules/audit/audit.service.ts';
 import { busRoutes } from './modules/bus/bus.routes.ts';
+import type { ComplianceService } from './modules/drivers/compliance.service.ts';
+import { documentRoutes } from './modules/drivers/documents.routes.ts';
+import type { DocumentService } from './modules/drivers/documents.service.ts';
 import { driverRoutes } from './modules/drivers/drivers.routes.ts';
 import type { DriverService } from './modules/drivers/drivers.service.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
+import { rideRoutes } from './modules/rides/rides.routes.ts';
+import type { RideService } from './modules/rides/rides.service.ts';
 import { tripRoutes } from './modules/trips/trips.routes.ts';
 import type { TripService } from './modules/trips/trips.service.ts';
 import type { BusNetwork } from '@windscreen/domain';
@@ -25,6 +30,9 @@ export interface AppDeps {
   readonly network: BusNetwork;
   readonly trips: TripService;
   readonly drivers: DriverService;
+  readonly documents: DocumentService;
+  readonly compliance: ComplianceService;
+  readonly rides: RideService;
   readonly audit: AuditLog;
   readonly pingDatabase: () => Promise<void>;
   readonly auth: {
@@ -50,6 +58,8 @@ export const LOG_REDACTIONS = [
   'req.headers["x-goog-api-key"]',
   '*.phone',
   '*.plateNumber',
+  '*.pin',
+  '*.token',
 ];
 
 export async function buildApp(deps: AppDeps): Promise<FastifyZodInstance> {
@@ -95,6 +105,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyZodInstance> {
         }),
       );
       await v1.register(driverRoutes({ drivers: deps.drivers, audit: deps.audit }));
+      await v1.register(
+        documentRoutes({
+          documents: deps.documents,
+          compliance: deps.compliance,
+          audit: deps.audit,
+        }),
+      );
+      await v1.register(rideRoutes({ rides: deps.rides }));
       v1.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: '/v1' },

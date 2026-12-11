@@ -29,6 +29,8 @@ Only the latest `main` is supported while the project is pre-1.0.
    price, a commission or a tier.
 4. The Google Maps key and the bill behind it.
 5. Availability of trip search, which is public and the easiest thing to abuse.
+6. Driver documents (licence, registration, insurance, owner's letter, driver photo).
+7. Live location during a ride, and the start PIN that proves the right car arrived.
 
 **Who we defend against**
 
@@ -37,6 +39,8 @@ Only the latest `main` is supported while the project is pre-1.0.
   own role.
 - A malicious or compromised third-party package.
 - A leaked database credential or log file.
+- Someone posing as a driver, or a vetted driver handing their account to someone else.
+- A person who learns a ride id or share link and tries to follow or take over the ride.
 
 **Trust boundaries**
 
@@ -44,7 +48,9 @@ Only the latest `main` is supported while the project is pre-1.0.
  Browser / app ──HTTPS──▶ API ──TLS──▶ PostgreSQL
                           │
                           ├──HTTPS──▶ Identity provider (JWKS, read-only)
-                          └──HTTPS──▶ Google Routes API (server-side key)
+                          ├──HTTPS──▶ Google Routes API (server-side key)
+                          └──signs──▶ Private document storage (provider not chosen)
+ Browser / app ──signed link, PUT one file──▶ Private document storage
 ```
 
 Everything crossing into the API is validated. The API trusts the identity provider's signing
@@ -54,18 +60,18 @@ keys and nothing a client sends about who it is.
 
 ### Mapped to OWASP API Security Top 10 (2023)
 
-| Risk                                            | Control                                                                                                                                                                                                                                         | Where                                        | Tested |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------ |
-| API1 Broken object level authorization          | Riders reach only their own application: the owner comes from the token's `sub`, never from the URL or body.                                                                                                                                    | `drivers.routes.ts`, `drivers.service.ts`    | yes    |
-| API2 Broken authentication                      | Access tokens verified against the identity provider's JWKS. Only RS256, ES256 and EdDSA; issuer, audience, `exp` and `sub` required; 5 s clock tolerance. `alg: none`, foreign keys, wrong issuer or audience and expired tokens are rejected. | `http/plugins/auth.ts`                       | yes    |
-| API3 Broken object property level authorization | Request schemas are strict, so unknown fields such as `status` or `userId` are refused. Responses are serialised through their schemas, so undeclared fields never leave.                                                                       | `*.schemas.ts`, `app.ts`                     | yes    |
-| API4 Unrestricted resource consumption          | 16 KB body limit, 100-character URL parameters, global rate limit per client address, a tighter limit on search, 3 s timeout on Google calls, 5 s statement timeout on the database.                                                            | `app.ts`, `security.ts`, `database.ts`       | yes    |
-| API5 Broken function level authorization        | Staff routes require the `admin` role; unknown roles in a token are dropped. Every refusal is written to the audit log.                                                                                                                         | `requireRole` in `auth.ts`                   | yes    |
-| API6 Sensitive business flows                   | One pending driver application per person, enforced by a partial unique index. A decision applies only to a pending application, so it cannot be flipped twice.                                                                                 | `0001_init.sql`, `drivers.repository.ts`     | yes    |
-| API7 Server-side request forgery                | The API calls only fixed hosts (the JWKS URL from config and `routes.googleapis.com`). No URL from a client is ever fetched.                                                                                                                    | `container.ts`, `google-routes-estimator.ts` | n/a    |
-| API8 Security misconfiguration                  | Helmet headers (CSP `default-src 'none'`, HSTS, `nosniff`, no referrer), CORS allowlist without credentials, `Cache-Control: no-store` by default, no `X-Powered-By`, config validated at start-up, database TLS required in production.        | `security.ts`, `config/env.ts`               | yes    |
-| API9 Improper inventory management              | Versioned under `/v1`. The OpenAPI description is generated from the same schemas the routes use, so it cannot drift.                                                                                                                           | `app.ts`                                     | yes    |
-| API10 Unsafe consumption of APIs                | Google's answer is checked before use; any failure falls back to a straight-line estimate that is labelled as such. The key goes in a header, never in a URL or a log.                                                                          | `google-routes-estimator.ts`                 | yes    |
+| Risk                                            | Control                                                                                                                                                                                                                                                                                                                                                                                                                                       | Where                                                                                 | Tested |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------ |
+| API1 Broken object level authorization          | Riders reach only their own application: the owner comes from the token's `sub`, never from the URL or body. Rides, documents and positions answer 404 to anyone not in them, the same as a missing id.                                                                                                                                                                                                                                       | `drivers.routes.ts`, `drivers.service.ts`, `rides.service.ts`, `documents.service.ts` | yes    |
+| API2 Broken authentication                      | Access tokens verified against the identity provider's JWKS. Only RS256, ES256 and EdDSA; issuer, audience, `exp` and `sub` required; 5 s clock tolerance. `alg: none`, foreign keys, wrong issuer or audience and expired tokens are rejected.                                                                                                                                                                                               | `http/plugins/auth.ts`                                                                | yes    |
+| API3 Broken object property level authorization | Request schemas are strict, so unknown fields such as `status` or `userId` are refused. Responses are serialised through their schemas, so undeclared fields never leave.                                                                                                                                                                                                                                                                     | `*.schemas.ts`, `app.ts`                                                              | yes    |
+| API4 Unrestricted resource consumption          | 16 KB body limit, 100-character URL parameters, global rate limit per client address, a tighter limit on search, 3 s timeout on Google calls, 5 s statement timeout on the database.                                                                                                                                                                                                                                                          | `app.ts`, `security.ts`, `database.ts`                                                | yes    |
+| API5 Broken function level authorization        | Staff routes require the `admin` role; unknown roles in a token are dropped. Every refusal is written to the audit log.                                                                                                                                                                                                                                                                                                                       | `requireRole` in `auth.ts`                                                            | yes    |
+| API6 Sensitive business flows                   | One pending driver application per person, enforced by a partial unique index. A decision applies only to a pending application, so it cannot be flipped twice. Approval needs every document accepted and in date. Booking needs an `Idempotency-Key`. One ride under way per rider and per driver, enforced by indexes. Ride steps go through a state machine with a version check. Five PIN tries per ride, counted before the comparison. | `0001_init.sql`, `0002_ride_safety.sql`, `rides/ride.ts`, `rides.repository.ts`       | yes    |
+| API7 Server-side request forgery                | The API calls only fixed hosts (the JWKS URL from config and `routes.googleapis.com`). No URL from a client is ever fetched.                                                                                                                                                                                                                                                                                                                  | `container.ts`, `google-routes-estimator.ts`                                          | n/a    |
+| API8 Security misconfiguration                  | Helmet headers (CSP `default-src 'none'`, HSTS, `nosniff`, no referrer), CORS allowlist without credentials, `Cache-Control: no-store` by default, no `X-Powered-By`, config validated at start-up, database TLS required in production.                                                                                                                                                                                                      | `security.ts`, `config/env.ts`                                                        | yes    |
+| API9 Improper inventory management              | Versioned under `/v1`. The OpenAPI description is generated from the same schemas the routes use, so it cannot drift.                                                                                                                                                                                                                                                                                                                         | `app.ts`                                                                              | yes    |
+| API10 Unsafe consumption of APIs                | Google's answer is checked before use; any failure falls back to a straight-line estimate that is labelled as such. The key goes in a header, never in a URL or a log.                                                                                                                                                                                                                                                                        | `google-routes-estimator.ts`                                                          | yes    |
 
 ### Other controls
 
@@ -73,8 +79,19 @@ keys and nothing a client sends about who it is.
   migrations and fixed health checks. Inputs are validated with Zod before any code sees them.
 - **Errors.** Clients get a problem document with a request id. Stack traces, SQL and library
   messages stay in the server log.
-- **Logging.** Pino redacts `authorization`, cookies, the Google key header, phone numbers and
-  plate numbers. Request ids are generated by the server, never taken from a client header.
+- **Logging.** Pino redacts `authorization`, cookies, the Google key header, phone numbers,
+  plate numbers, PINs and tokens. The public share-link route writes no request log lines, since
+  its token is in the path. Request ids are generated by the server, never taken from a client
+  header.
+- **Driver documents.** Files go straight to private storage through a five-minute link signed
+  for one type, size and SHA-256; the API checks the stored file matches before review. Storage
+  keys are random. Staff see files through a one-minute link, and each view is audited. See
+  [ADR 0006](docs/adr/0006-driver-vetting.md).
+- **Ride PIN and location.** Four digits from the secure random generator, compared in constant
+  time, cleared when the ride starts or ends. Location is shared only between the two people in
+  a ride and only for the steps that need it, only the latest position is kept, and it is
+  deleted when the ride ends. Share links are 256-bit random tokens stored as hashes. See
+  [ADR 0007](docs/adr/0007-rides-pin-and-location.md).
 - **Audit trail.** Submissions, decisions and access refusals go to `audit_events`. A trigger
   makes the table append-only, so even the application's own role cannot edit or delete rows.
 - **Client address.** `X-Forwarded-For` is trusted only for the configured number of proxy hops,
@@ -122,6 +139,15 @@ Each review records what was checked, what was found and what was done.
 | `eslint-plugin-security`         | 5 warnings for file reads with a variable path (`config/pricing.ts`, `infra/db/migrator.ts`, `infra/gtfs/read-feed.ts`). The paths come from deploy configuration or the repository, never from a request. Suppressed per file with that reason.                                                                                                                                                                                                                     |
 | Design review against API Top 10 | Controls above put in place before the first release, each with a test: forged and unsigned tokens, mass assignment, role escalation, rate limits, oversized bodies, error leakage.                                                                                                                                                                                                                                                                                  |
 
+### 11 December 2026: driver vetting, rides and location
+
+| Check                   | Result                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PIN brute force         | The first design read the try count, compared the PIN, then wrote the new count. Parallel requests could all read the same count and get more than five guesses. **Fixed** by counting the try in one `UPDATE … WHERE pin_attempts < 5` before comparing. A test sends 10 guesses at once and gets exactly 5 through. |
+| Ride lock-out by others | Tries are counted only for the assigned driver at pick-up, so a rider or stranger cannot lock someone's ride. Tested.                                                                                                                                                                                                 |
+| Share token in logs     | The token sits in the URL path, which request logs record. **Fixed** by turning request logging off for that one route.                                                                                                                                                                                               |
+| `npm audit`             | 0 vulnerabilities.                                                                                                                                                                                                                                                                                                    |
+
 ## Known gaps
 
 These are accepted for now and tracked here so they are not forgotten.
@@ -134,6 +160,10 @@ These are accepted for now and tracked here so they are not forgotten.
   is set up; Dependabot will keep them current.
 - **Personal data retention.** How long driver applications and rider contact details are kept,
   and the privacy notice, are not decided yet.
-- **Driver documents.** Photos of registration and insurance are not handled yet. When they are,
-  they need type and size checks, malware scanning and private storage.
+- **Document storage.** No provider is chosen, so uploads answer 503. The provider must give a
+  private, encrypted bucket, and uploads should be scanned for malware before staff open them.
+- **Identity checks.** When to ask a driver for a selfie is decided in code; comparing it with
+  their accepted photo needs a face-matching provider, not chosen yet.
+- **Ride records.** Finished rides keep pick-up and drop-off points with no retention limit yet.
+- **Emergency button, masked calling, route-deviation alerts.** Not built.
 - **Web app headers.** The rider app's Content Security Policy is not set yet.

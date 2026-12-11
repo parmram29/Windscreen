@@ -27,6 +27,13 @@ const DOMAIN_STATUS: Readonly<Record<DomainErrorCode, number>> = {
   CONFLICT: 409,
   FORBIDDEN: 403,
   INVALID_GTFS: 500,
+  NOT_PRICED: 422,
+  INVALID_TRANSITION: 409,
+  WRONG_PIN: 422,
+  PIN_LOCKED: 423,
+  NOT_AVAILABLE: 503,
+  UPLOAD_MISMATCH: 422,
+  INVALID_INPUT: 422,
 };
 
 const TITLES: Readonly<Record<number, string>> = {
@@ -38,8 +45,10 @@ const TITLES: Readonly<Record<number, string>> = {
   413: 'Request too large',
   415: 'Unsupported media type',
   422: 'Unprocessable request',
+  423: 'Locked',
   429: 'Too many requests',
   500: 'Internal server error',
+  503: 'Service unavailable',
 };
 
 function send(reply: FastifyReply, problem: Problem): FastifyReply {
@@ -71,7 +80,7 @@ export const errorHandlerPlugin = fp(
 
       if (error instanceof DomainError) {
         const status = DOMAIN_STATUS[error.code];
-        if (status >= 500) {
+        if (status >= 500 && status !== 503) {
           request.log.error({ err: error }, 'domain invariant broken');
           return send(reply, problemOf(500, request));
         }
