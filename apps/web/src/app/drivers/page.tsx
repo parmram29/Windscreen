@@ -1,4 +1,4 @@
-import { PROPOSED_TIER_POLICY, TIER_PROFILES } from '@windscreen/domain';
+import { PROPOSED_TIER_POLICY, TIER_PROFILES, ZERO, format } from '@windscreen/domain';
 import type { Metadata } from 'next';
 import { DriverCheck } from '@/components/driver-check';
 
@@ -11,78 +11,94 @@ const policy = PROPOSED_TIER_POLICY;
 
 export default function DriversPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Keep the whole fare.</h1>
-        <p className="text-lg text-muted">
-          Windscreen takes no commission on any ride. Drivers pay one flat service fee instead.
-        </p>
-      </div>
-
-      <section aria-labelledby="deal" className="grid gap-3 sm:grid-cols-3">
-        <h2 id="deal" className="sr-only">
-          How it works
-        </h2>
-        <Card title="EC$0.00 commission">Every rider’s fare goes to you, in full.</Card>
-        <Card title="One flat fee">
-          The amount and whether it is weekly or monthly are not set yet. We will publish them
-          before sign-up opens.
-        </Card>
-        <Card title="Clear fares">
-          Riders see the base fare, per-km and per-minute charges before they book.
-        </Card>
+    <>
+      <section className="bg-ink text-salt">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 lg:grid-cols-[1.6fr_1fr] lg:items-end">
+          <div className="grid gap-5">
+            <h1 className="display text-[clamp(2.75rem,10vw,6.5rem)]">Keep the whole fare.</h1>
+            <p className="max-w-[46ch] text-lg">
+              Windscreen takes no commission on any ride. You pay one flat service fee. The amount,
+              and whether it is weekly or monthly, is not set yet; it will be published before
+              sign-up opens.
+            </p>
+          </div>
+          <Ledger />
+        </div>
       </section>
 
-      <section aria-labelledby="needs" className="space-y-3">
-        <h2 id="needs" className="text-2xl font-bold">
-          What you need to sign up
+      <section aria-labelledby="tiers" className="mx-auto w-full max-w-6xl px-5 py-14">
+        <h2 id="tiers" className="display-narrow mb-6 text-[clamp(1.75rem,5vw,2.75rem)]">
+          Your vehicle decides your taxi type
         </h2>
-        <ul className="list-disc space-y-2 pl-5">
-          <li>The plate, make, model and year match your vehicle registration exactly.</li>
-          <li>Insurance that covers carrying paying passengers, and is still in date.</li>
-          <li>If you rent the vehicle, the owner’s written permission.</li>
-          <li>
-            A vehicle {String(policy.maxVehicleAgeYears)} years old or newer with at least{' '}
-            {String(policy.minStandardSeats)} passenger seats.
-          </li>
-        </ul>
-        <p className="text-sm text-muted">
-          Age and seat limits are proposals and may change before sign-up opens.
-        </p>
-      </section>
-
-      <section aria-labelledby="tiers" className="space-y-3">
-        <h2 id="tiers" className="text-2xl font-bold">
-          Your vehicle sets your tier
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-3">
-          <Card title={TIER_PROFILES.standard.label}>
-            Most vehicles. Seats up to {String(TIER_PROFILES.standard.passengerSeats)} riders.
-          </Card>
-          <Card title={TIER_PROFILES.xl.label}>
-            {String(policy.minXlSeats)} or more passenger seats.
-          </Card>
-          <Card title={TIER_PROFILES.deluxe.label}>
+        <ul className="grid gap-x-10 gap-y-6 md:grid-cols-3">
+          <Tier name={TIER_PROFILES.standard.label} seats={TIER_PROFILES.standard.passengerSeats}>
+            Most vehicles with {String(policy.minStandardSeats)} or more passenger seats, up to{' '}
+            {String(policy.maxVehicleAgeYears)} years old.
+          </Tier>
+          <Tier name={TIER_PROFILES.xl.label} seats={TIER_PROFILES.xl.passengerSeats}>
+            {String(policy.minXlSeats)} or more passenger seats, for groups and luggage.
+          </Tier>
+          <Tier name={TIER_PROFILES.deluxe.label} seats={TIER_PROFILES.deluxe.passengerSeats}>
             Luxury class, {String(policy.maxDeluxeAgeYears)} years old or newer.
-          </Card>
+          </Tier>
         </ul>
+        <p className="mt-6 text-muted">
+          The age and seat limits are proposals and may change before sign-up opens.
+        </p>
       </section>
 
-      <section aria-labelledby="check" className="space-y-3">
-        <h2 id="check" className="text-2xl font-bold">
-          Check your vehicle
-        </h2>
+      <section aria-labelledby="check" className="mx-auto w-full max-w-6xl px-5 pb-16">
+        <div className="mb-8 grid gap-2">
+          <h2 id="check" className="display text-[clamp(2.25rem,7vw,4.25rem)]">
+            Check your vehicle
+          </h2>
+          <p className="max-w-[56ch] text-lg">
+            Fill in what is on your registration and insurance. The list updates as you type, using
+            the same rules the sign-up will.
+          </p>
+        </div>
         <DriverCheck />
       </section>
-    </main>
+    </>
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+/** A fare broken down the way a rider sees it. The commission line is real, and it is zero. */
+function Ledger() {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
-      <h3 className="font-bold">{title}</h3>
-      <p className="mt-1 text-sm text-muted">{children}</p>
+    <dl className="grid border-t-[3px] border-salt text-lg">
+      <Row k="Base fare" v="set by you" />
+      <Row k="Per kilometre" v="set by you" />
+      <Row k="Per minute" v="set by you" />
+      <Row k="Windscreen commission" v={format(ZERO)} big />
+      <Row k="You receive" v="the whole fare" big />
+    </dl>
+  );
+}
+
+function Row({ k, v, big = false }: { k: string; v: string; big?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-b border-salt/40 py-3">
+      <dt className={big ? 'font-bold' : ''}>{k}</dt>
+      <dd className={big ? 'display-narrow text-2xl' : 'text-salt/85'}>{v}</dd>
     </div>
+  );
+}
+
+function Tier({
+  name,
+  seats,
+  children,
+}: {
+  name: string;
+  seats: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="border-t-[3px] border-ink pt-3">
+      <p className="display-narrow text-4xl">{name}</p>
+      <p className="font-bold">Seats up to {String(seats)}</p>
+      <p className="mt-1 max-w-[34ch] text-muted">{children}</p>
+    </li>
   );
 }

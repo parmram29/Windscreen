@@ -1,187 +1,223 @@
 'use client';
 
-import {
-  assessDriverApplication,
-  TIER_PROFILES,
-  type DriverApplication,
-  type Eligibility,
-} from '@windscreen/domain';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { TIER_PROFILES } from '@windscreen/domain';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { checkDriverForm, EMPTY_FORM, type DriverForm, type RuleState } from '@/lib/driver-check';
 import { useToday } from '@/lib/use-today';
 
-const input = 'min-h-12 w-full rounded-xl border border-line bg-surface px-4 text-base';
+const input =
+  'min-h-12 w-full bg-transparent py-1.5 text-lg font-bold outline-none placeholder:font-normal placeholder:text-edge focus-visible:shadow-none';
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block text-sm font-semibold">
-      <span className="mb-1 block">{label}</span>
+    <label className="block border-b-[4px] border-ink focus-within:border-b-[8px] focus-within:pb-0">
+      <span className="block font-bold">{label}</span>
       {children}
     </label>
   );
 }
 
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === 'string' ? value.trim() : '';
+function Tick({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+        className="size-6 accent-ink"
+      />
+      {label}
+    </label>
+  );
 }
+
+const STATE: Record<RuleState, { word: string; glyph: string }> = {
+  waiting: { word: 'Not checked yet', glyph: '○' },
+  pass: { word: 'Passes', glyph: '✓' },
+  fail: { word: 'Needs fixing', glyph: '✕' },
+};
 
 export function DriverCheck() {
   const today = useToday();
-  const [result, setResult] = useState<Eligibility | null>(null);
-  const [rented, setRented] = useState(false);
-  const [formError, setFormError] = useState('');
-
-  const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const year = Number(text(data, 'year'));
-    const regYear = Number(text(data, 'regYear'));
-    const seats = Number(text(data, 'seats'));
-    const expiresOn = text(data, 'expiresOn');
-    if (![year, regYear, seats].every(Number.isInteger) || expiresOn === '') {
-      setFormError('Fill in every number and the insurance end date.');
-      setResult(null);
-      return;
-    }
-    setFormError('');
-    const application: DriverApplication = {
-      plateNumber: text(data, 'plate'),
-      vehicle: {
-        make: text(data, 'make'),
-        model: text(data, 'model'),
-        year,
-        passengerSeats: seats,
-        vehicleClass: text(data, 'class') === 'luxury' ? 'luxury' : 'standard',
-      },
-      registration: {
-        plateNumber: text(data, 'regPlate'),
-        make: text(data, 'regMake'),
-        model: text(data, 'regModel'),
-        year: regYear,
-      },
-      insurance: { coversHire: data.get('coversHire') === 'on', expiresOn },
-      ownership: rented ? 'rented' : 'owned',
-      ownerPermissionProvided: data.get('permission') === 'on',
-    };
-    setResult(assessDriverApplication(application, today));
+  const [form, setForm] = useState<DriverForm>(EMPTY_FORM);
+  const set = <K extends keyof DriverForm>(key: K, value: DriverForm[K]): void => {
+    setForm((f) => ({ ...f, [key]: value }));
   };
+  const text = (key: keyof DriverForm, extra: Record<string, string> = {}) => ({
+    value: form[key] as string,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      set(key, event.target.value as never);
+    },
+    className: input,
+    ...extra,
+  });
+
+  const { rules, tier } = checkDriverForm(form, today === '' ? '1970-01-01' : today);
+  const passed = rules.filter((r) => r.state === 'pass').length;
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={onSubmit} className="space-y-6 rounded-2xl border border-line bg-surface p-4">
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-lg font-bold">Your vehicle</legend>
+    <div className="grid gap-12 lg:grid-cols-[1fr_26rem] lg:items-start">
+      <form
+        className="grid gap-10"
+        onSubmit={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <fieldset className="grid gap-5">
+          <legend className="display-narrow mb-4 text-3xl">Your vehicle</legend>
           <Field label="Plate number">
-            <input name="plate" required className={input} autoCapitalize="characters" />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Make">
-              <input name="make" required className={input} />
-            </Field>
-            <Field label="Model">
-              <input name="model" required className={input} />
-            </Field>
-            <Field label="Year">
-              <input name="year" required inputMode="numeric" className={input} />
-            </Field>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Passenger seats (not counting you)">
-              <input name="seats" required inputMode="numeric" className={input} />
-            </Field>
-            <Field label="Class">
-              <select name="class" className={input} defaultValue="standard">
-                <option value="standard">Standard</option>
-                <option value="luxury">Luxury</option>
-              </select>
-            </Field>
-          </div>
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-lg font-bold">As printed on the registration</legend>
-          <Field label="Plate number">
-            <input name="regPlate" required className={input} autoCapitalize="characters" />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Make">
-              <input name="regMake" required className={input} />
-            </Field>
-            <Field label="Model">
-              <input name="regModel" required className={input} />
-            </Field>
-            <Field label="Year">
-              <input name="regYear" required inputMode="numeric" className={input} />
-            </Field>
-          </div>
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-lg font-bold">Insurance and ownership</legend>
-          <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" name="coversHire" className="h-5 w-5 accent-[var(--brand)]" />
-            My insurance covers carrying paying passengers (hire)
-          </label>
-          <Field label="Insurance ends on">
-            <input type="date" name="expiresOn" required className={input} />
-          </Field>
-          <label className="flex min-h-11 items-center gap-3">
             <input
-              type="checkbox"
-              checked={rented}
-              onChange={(event) => {
-                setRented(event.target.checked);
-              }}
-              className="h-5 w-5 accent-[var(--brand)]"
+              {...text('plate', { autoCapitalize: 'characters', autoComplete: 'off' })}
+              placeholder="H 1234"
             />
-            I rent this vehicle
-          </label>
-          {rented ? (
-            <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" name="permission" className="h-5 w-5 accent-[var(--brand)]" />I
-              have the owner’s written permission to use it as a taxi
-            </label>
+          </Field>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-5">
+            <Field label="Make">
+              <input {...text('make')} placeholder="Toyota" />
+            </Field>
+            <Field label="Model">
+              <input {...text('model')} placeholder="Noah" />
+            </Field>
+            <Field label="Year">
+              <input {...text('year', { inputMode: 'numeric' })} placeholder="2018" />
+            </Field>
+            <Field label="Passenger seats">
+              <input {...text('seats', { inputMode: 'numeric' })} placeholder="Without you" />
+            </Field>
+          </div>
+          <Tick
+            label="Luxury class"
+            checked={form.vehicleClass === 'luxury'}
+            onChange={(v) => {
+              set('vehicleClass', v ? 'luxury' : 'standard');
+            }}
+          />
+        </fieldset>
+
+        <fieldset className="grid gap-5">
+          <legend className="display-narrow mb-4 text-3xl">As printed on the registration</legend>
+          <Field label="Plate number">
+            <input {...text('regPlate', { autoCapitalize: 'characters', autoComplete: 'off' })} />
+          </Field>
+          <div className="grid grid-cols-3 gap-x-6">
+            <Field label="Make">
+              <input {...text('regMake')} />
+            </Field>
+            <Field label="Model">
+              <input {...text('regModel')} />
+            </Field>
+            <Field label="Year">
+              <input {...text('regYear', { inputMode: 'numeric' })} />
+            </Field>
+          </div>
+        </fieldset>
+
+        <fieldset className="grid gap-4">
+          <legend className="display-narrow mb-4 text-3xl">Insurance and ownership</legend>
+          <Tick
+            label="Covers carrying paying passengers"
+            checked={form.coversHire}
+            onChange={(v) => {
+              set('coversHire', v);
+            }}
+          />
+          <Field label="Insurance ends on">
+            <input
+              type="date"
+              value={form.expiresOn}
+              onChange={(e) => {
+                set('expiresOn', e.target.value);
+              }}
+              className={input}
+            />
+          </Field>
+          <Tick
+            label="I rent this vehicle"
+            checked={form.rented}
+            onChange={(v) => {
+              set('rented', v);
+            }}
+          />
+          {form.rented ? (
+            <Tick
+              label="I have the owner’s written permission"
+              checked={form.permission}
+              onChange={(v) => {
+                set('permission', v);
+              }}
+            />
           ) : null}
         </fieldset>
-
-        {formError !== '' ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad-fg)]"
-          >
-            {formError}
-          </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={today === ''}
-          className="min-h-12 w-full rounded-xl bg-brand px-6 font-semibold text-on-brand disabled:opacity-50"
-        >
-          Check my vehicle
-        </button>
-        <p className="text-sm text-muted">
-          This check runs in your browser. Nothing is sent or saved, and it does not register you.
+        <p className="max-w-[56ch] text-muted">
+          This runs in your browser. Nothing is sent or saved, and it does not register you.
         </p>
       </form>
 
-      <div aria-live="polite">
-        {result === null ? null : result.eligible && result.tier !== null ? (
-          <p className="rounded-2xl bg-[var(--ok-bg)] p-4 text-[var(--ok-fg)]">
-            <strong>Your vehicle meets the sign-up rules.</strong> It would join the{' '}
-            <strong>{TIER_PROFILES[result.tier].label}</strong> tier. Documents are still checked by
-            a person before approval, and sign-up is not open yet.
-          </p>
-        ) : (
-          <div className="rounded-2xl bg-[var(--bad-bg)] p-4 text-[var(--bad-fg)]">
-            <p className="font-bold">Fix these before you apply:</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              {result.problems.map((problem) => (
-                <li key={problem.code}>{problem.message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      <aside aria-labelledby="checklist" className="lg:sticky lg:top-6">
+        <h3 id="checklist" className="display-narrow text-3xl">
+          What the sign-up checks
+        </h3>
+        <div
+          role="progressbar"
+          aria-label="Rules passed"
+          aria-valuemin={0}
+          aria-valuemax={rules.length}
+          aria-valuenow={passed}
+          className="mt-3 flex gap-1"
+        >
+          {rules.map((rule) => (
+            <span
+              key={rule.code}
+              className={`h-3 flex-1 transition-colors duration-300 ${rule.state === 'pass' ? 'bg-ink' : rule.state === 'fail' ? 'bg-alert' : 'bg-line'}`}
+            />
+          ))}
+        </div>
+        <ul aria-live="polite" className="mt-2">
+          {rules.map((rule) => (
+            <li key={rule.code} className="flex gap-4 border-b border-line py-3">
+              <span
+                aria-hidden
+                className={`w-6 shrink-0 text-xl font-black ${rule.state === 'fail' ? 'text-alert' : ''}`}
+              >
+                {STATE[rule.state].glyph}
+              </span>
+              <span>
+                <span className="block font-bold">{rule.title}</span>
+                <span
+                  className={`block text-sm ${rule.state === 'fail' ? 'font-bold text-alert' : 'text-muted'}`}
+                >
+                  {rule.state === 'fail' ? rule.message : STATE[rule.state].word}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div
+          className={`mt-6 px-5 py-6 ${tier === null ? 'border-[3px] border-dashed border-edge text-muted' : 'animate-settle bg-ink text-salt'}`}
+        >
+          {tier === null ? (
+            <p className="font-bold">Pass every rule to see your tier.</p>
+          ) : (
+            <>
+              <p>Your vehicle would join</p>
+              <p className="display text-6xl">{TIER_PROFILES[tier].label}</p>
+              <p className="mt-2 text-sm">
+                A person still checks your documents, and sign-up is not open yet.
+              </p>
+            </>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
