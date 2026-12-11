@@ -31,6 +31,7 @@ export interface DriverApplicationRepository {
     assessment: Eligibility,
   ): Promise<StoredApplication | null>;
   findLatestForUser(userId: string): Promise<StoredApplication | null>;
+  findById(id: string): Promise<StoredApplication | null>;
   listByStatus(status: ApplicationStatus, limit: number): Promise<StoredApplication[]>;
   /** Applies a decision only if the application is still pending. @returns null otherwise. */
   decide(id: string, decision: Decision): Promise<StoredApplication | null>;
@@ -83,6 +84,14 @@ export class DrizzleDriverApplicationRepository implements DriverApplicationRepo
       .where(eq(driverApplications.userId, userId))
       .orderBy(desc(driverApplications.createdAt))
       .limit(1);
+    return row === undefined ? null : toStored(row);
+  }
+
+  public async findById(id: string): Promise<StoredApplication | null> {
+    const [row] = await this.#db
+      .select()
+      .from(driverApplications)
+      .where(eq(driverApplications.id, id));
     return row === undefined ? null : toStored(row);
   }
 

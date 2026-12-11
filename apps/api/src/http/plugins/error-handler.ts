@@ -25,6 +25,7 @@ const DOMAIN_STATUS: Readonly<Record<DomainErrorCode, number>> = {
   NOT_ELIGIBLE: 422,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  FORBIDDEN: 403,
   INVALID_GTFS: 500,
 };
 

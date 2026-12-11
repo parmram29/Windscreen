@@ -5,7 +5,8 @@ export type DomainErrorCode =
   | 'NOT_ELIGIBLE'
   | 'INVALID_GTFS'
   | 'NOT_FOUND'
-  | 'CONFLICT';
+  | 'CONFLICT'
+  | 'FORBIDDEN';
 
 /** One field-level reason a request was refused, safe to show to the caller. */
 export interface Violation {

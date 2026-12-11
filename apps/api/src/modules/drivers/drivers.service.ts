@@ -90,6 +90,7 @@ export class DriverService {
     decision: Omit<Decision, 'decidedBy'>,
     requestId: string,
   ): Promise<StoredApplication> {
+    await this.#refuseOwnApplication(reviewer, applicationId, decision.status, requestId);
     const stored = await this.#deps.repository.decide(applicationId, {
       ...decision,
       decidedBy: reviewer.userId,
@@ -105,5 +106,28 @@ export class DriverService {
       throw new DomainError('NOT_FOUND', 'No application waiting for review has that id');
     }
     return stored;
+  }
+
+  /**
+   * Separation of duties: staff may not decide their own application, so one person can never
+   * approve themselves to drive. The applicant cannot change, so checking first is safe.
+   */
+  async #refuseOwnApplication(
+    reviewer: Principal,
+    applicationId: string,
+    status: string,
+    requestId: string,
+  ): Promise<void> {
+    const application = await this.#deps.repository.findById(applicationId);
+    if (application?.userId !== reviewer.userId) return;
+    await this.#deps.audit.record({
+      actor: reviewer,
+      action: `driver_application.${status}`,
+      target: { type: 'driver_application', id: applicationId },
+      outcome: 'failure',
+      requestId,
+      metadata: { reason: 'own_application' },
+    });
+    throw new DomainError('FORBIDDEN', 'Another staff member must decide your own application');
   }
 }
