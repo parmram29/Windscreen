@@ -60,9 +60,21 @@ compare against in detail.
    storing real riders' details.
 8. **Pin GitHub Actions to commit hashes.**
 
+## Fixed after the code review of 11 December 2026
+
+- **Browser access:** CORS now allows PUT, DELETE and the `Idempotency-Key` header, and a test
+  checks the allowed methods against every registered route.
+- **Rider stuck mid-ride:** either side can end a ride in progress.
+- **Late positions:** a position is saved only after re-checking the ride under a row lock.
+- **Suspended drivers:** must be in good standing to arrive and start, not only to accept.
+- **Staff suspensions:** staff can suspend and reinstate a driver.
+- **Separation of duties:** staff cannot decide, review or change their own driver record.
+- **PIN race:** a try that loses a race is judged on the ride as it is now, so the caller gets
+  423 or 409 and the lock is recorded once.
+
 ## What is already at a senior standard
 
-- Business rules are pure functions with 47 unit tests, separate from HTTP and storage.
+- Business rules are pure functions with 71 unit tests, separate from HTTP and storage.
 - Every endpoint validates input strictly, and responses can't leak undeclared fields.
 - Authorization is tested end to end with forged, unsigned, expired and wrong-audience tokens.
 - Configuration fails fast without echoing secrets. Database TLS is required in production.
