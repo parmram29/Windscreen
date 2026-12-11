@@ -73,7 +73,7 @@ taxi tier is "not priced yet" instead of showing a made-up number.
 | Identity provider for sign-in                                        | planned with the API                                           |
 | Tier policy (vehicle age, seats)                                     | `PROPOSED_TIER_POLICY` in the domain package                   |
 | Booking policy (lead time, pet limit)                                | `DEFAULT_BOOKING_POLICY` in the domain package                 |
-| Public-holiday calendar                                              | `publicHolidays` in `apps/web/src/lib/bus-data.ts`             |
+| Public-holiday calendar                                              | rider ticks "Public holiday" by hand until a calendar is added |
 | Road shapes for each bus route                                       | `data/gtfs/shapes.txt` (import from OpenStreetMap)             |
 | Zone 12 sticker colour, route 3 terminus, student fares              | `data/gtfs/SOURCES.md`                                         |
 
