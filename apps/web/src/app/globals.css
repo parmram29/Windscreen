@@ -1,25 +1,82 @@
 @import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Windscreen design tokens. See apps/web/DESIGN.md for the reasoning.
+ *
+ * Colour: the interface stays quiet (glass, tint, asphalt, forest) so the nine zone sticker
+ * colours, which come from the bus data, are the only strong colours on screen.
+ * Type: one family, Archivo, in two widths. Condensed and heavy for what riders read from a
+ * distance (route codes, fares, headings), normal width for everything else.
+ */
+@theme {
+  --color-glass: #f3f6f5;
+  --color-tint: #dce6e3;
+  --color-line: #b8c6c2;
+  /* Edges of fields and other controls: at least 3:1 against white and the tint (WCAG 1.4.11). */
+  --color-edge: #6b7a76;
+  --color-muted: #4f5e5a;
+  --color-asphalt: #1a2422;
+  --color-forest: #0b3d2e;
+  --color-forest-hover: #0f5240;
+  --color-on-forest: #eaf3ef;
+  --color-alert: #a8261c;
+  --color-focus: #1a2422;
+
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+
+  /* Type scale: ratio 1.25 from a 17px base, sized for reading a phone outdoors. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.3125rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.625rem;
+  --text-xl--line-height: 1.2;
+  --text-2xl: 2.0625rem;
+  --text-2xl--line-height: 1.1;
+  --text-3xl: 2.5625rem;
+  --text-3xl--line-height: 1;
+  --text-4xl: 3.1875rem;
+  --text-4xl--line-height: 0.95;
+
+  --radius-sticker: 0.375rem;
+  --radius-field: 0.625rem;
+  /* A windscreen is wider and rounder at the top than at the bottom. */
+  --radius-screen-top: 2rem;
+  --radius-screen-bottom: 0.875rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-glass);
+    color: var(--color-asphalt);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+/* Condensed width of Archivo, for codes, fares and headings read at a glance. */
+@utility condensed {
+  font-variation-settings: 'wdth' 68;
+  letter-spacing: -0.01em;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
