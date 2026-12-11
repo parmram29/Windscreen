@@ -30,12 +30,13 @@ leave its route a little within its zone (for example along the Lance aux Épine
 ```
 packages/domain   Business rules in plain TypeScript. No I/O, no framework. Most tests live here.
 apps/api          HTTP API (Fastify). Auth, validation, persistence, audit log.
-apps/web          Rider app (Next.js PWA). Placeholder screen for now.
+apps/web          Rider app (Next.js). Bus search, zones and fares, design reference.
 data/gtfs         Bus network as a GTFS feed, with SOURCES.md explaining every gap.
 docs/adr          Architecture decision records: why things are the way they are.
 ```
 
-Dependencies point inwards: `web → api → domain`. The domain never imports from the API, and
+Dependencies point inwards: `web → api → domain`, and the web app also reads the bus network
+through the domain directly. The domain never imports from the API, and
 the API's HTTP layer never talks to the database directly. See
 [ADR 0001](docs/adr/0001-monorepo-and-layers.md).
 
@@ -67,6 +68,9 @@ and `/health/ready`.
 ```sh
 npm run dev:web
 ```
+
+Bus search, and zones and fares, work from the GTFS feed alone, with no API or keys. The design
+system is written up in [apps/web/DESIGN.md](apps/web/DESIGN.md) and shown at `/design`.
 
 ## Open decisions
 

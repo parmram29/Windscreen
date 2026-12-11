@@ -21,6 +21,10 @@ Use one npm-workspaces repository with three parts and one-way dependencies:
 
 `web → api → domain`, never the other way.
 
+Amended 11 December 2026: the web app may also import `packages/domain` directly to read
+published data, such as the bus network and its fares, so bus search works without a server
+round trip. Anything that involves a user, a booking or a payment still goes through the API.
+
 ## Consequences
 
 - Rules are tested quickly and without mocks, and the same code prices a trip on the server and

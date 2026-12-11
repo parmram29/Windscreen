@@ -2,14 +2,16 @@
   "name": "@windscreen/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@windscreen/domain": "0.1.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
