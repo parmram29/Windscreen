@@ -91,6 +91,7 @@ taxi tier is "not priced yet" instead of showing a made-up number.
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, the code standards and how to open a pull request.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability, the threat model and the controls.
+- [docs/review.md](docs/review.md): what is production-ready and what is still missing.
 
 ## License
 

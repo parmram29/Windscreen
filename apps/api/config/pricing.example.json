@@ -1,0 +1,27 @@
+{
+  "currency": "XCD",
+  "tiers": {
+    "standard": {
+      "baseFare": null,
+      "perKm": null,
+      "perMinute": null,
+      "minimumFare": null,
+      "perHour": null
+    },
+    "xl": {
+      "baseFare": null,
+      "perKm": null,
+      "perMinute": null,
+      "minimumFare": null,
+      "perHour": null
+    },
+    "deluxe": {
+      "baseFare": null,
+      "perKm": null,
+      "perMinute": null,
+      "minimumFare": null,
+      "perHour": null
+    }
+  },
+  "petFee": null
+}
