@@ -1,4 +1,4 @@
-import type { RideRole, RideStatus, TaxiTier } from '@windscreen/domain';
+import { canSendLocation, type RideRole, type RideStatus, type TaxiTier } from '@windscreen/domain';
 import { and, asc, count, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../../infra/db/database.ts';
 import { postgresCode, UNIQUE_VIOLATION } from '../../infra/db/errors.ts';
@@ -71,7 +71,12 @@ export interface RideRepository {
    * caller is not the ride's driver at pick-up or no tries are left.
    */
   reservePinAttempt(id: string, driverId: string, maxAttempts: number): Promise<StoredRide | null>;
-  savePosition(rideId: string, role: RideRole, position: Position): Promise<void>;
+  /**
+   * Stores the latest position only if `role` may still share it for the ride's current status,
+   * checked under a lock on the ride, so a position cannot land after the ride has ended and its
+   * positions were deleted. @returns false when sharing is off.
+   */
+  savePosition(rideId: string, role: RideRole, position: Position): Promise<boolean>;
   findPosition(rideId: string, role: RideRole): Promise<Position | null>;
   createShare(rideId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   countLiveShares(rideId: string, now: Date): Promise<number>;
@@ -178,15 +183,26 @@ export class DrizzleRideRepository implements RideRepository {
     return row ?? null;
   }
 
-  public async savePosition(rideId: string, role: RideRole, position: Position): Promise<void> {
-    // One row per side, overwritten each time: the latest position only, never a trail.
-    await this.#db
-      .insert(ridePositions)
-      .values({ rideId, role, ...position })
-      .onConflictDoUpdate({
-        target: [ridePositions.rideId, ridePositions.role],
-        set: { ...position },
-      });
+  public savePosition(rideId: string, role: RideRole, position: Position): Promise<boolean> {
+    return this.#db.transaction(async (tx) => {
+      // FOR SHARE makes an ending transition wait for this write, and this write wait for an
+      // ending transition, so the status checked here is still the status when the row lands.
+      const [ride] = await tx
+        .select({ status: rides.status })
+        .from(rides)
+        .where(eq(rides.id, rideId))
+        .for('share');
+      if (ride === undefined || !canSendLocation(role, ride.status)) return false;
+      // One row per side, overwritten each time: the latest position only, never a trail.
+      await tx
+        .insert(ridePositions)
+        .values({ rideId, role, ...position })
+        .onConflictDoUpdate({
+          target: [ridePositions.rideId, ridePositions.role],
+          set: { ...position },
+        });
+      return true;
+    });
   }
 
   public async findPosition(rideId: string, role: RideRole): Promise<Position | null> {

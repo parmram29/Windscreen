@@ -80,6 +80,42 @@ describe('applyRideCommand', () => {
     });
   });
 
+  it('lets the rider end a ride in progress, but not before pick-up', () => {
+    const moving = ride({ status: 'in_progress', driverId: 'driver-1' });
+    expect(applyRideCommand(moving, rider, { type: 'complete' })).toMatchObject({
+      ok: true,
+      value: { status: 'completed', by: 'rider' },
+    });
+    expect(applyRideCommand(moving, otherDriver, { type: 'complete' })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_PARTICIPANT' },
+    });
+    const arrived = ride({ status: 'arrived', driverId: 'driver-1' });
+    expect(applyRideCommand(arrived, rider, { type: 'complete' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_TRANSITION' },
+    });
+  });
+
+  it('stops a driver suspended after accepting from picking up, but lets them finish', () => {
+    const suspended: RideActor = { userId: 'driver-1', isActiveDriver: false };
+    const accepted = ride({ status: 'accepted', driverId: 'driver-1' });
+    expect(applyRideCommand(accepted, suspended, { type: 'arrive' })).toMatchObject({
+      ok: false,
+      error: { code: 'DRIVER_NOT_ACTIVE' },
+    });
+    const arrived = ride({ status: 'arrived', driverId: 'driver-1' });
+    expect(applyRideCommand(arrived, suspended, { type: 'start', pinMatches: true })).toMatchObject(
+      { ok: false, error: { code: 'DRIVER_NOT_ACTIVE' } },
+    );
+    expect(applyRideCommand(arrived, suspended, { type: 'cancel' })).toMatchObject({
+      ok: true,
+      value: { by: 'driver' },
+    });
+    const moving = ride({ status: 'in_progress', driverId: 'driver-1' });
+    expect(applyRideCommand(moving, suspended, { type: 'complete' }).ok).toBe(true);
+  });
+
   it('counts wrong PINs and locks the start after the limit', () => {
     let state = ride({ status: 'arrived', driverId: 'driver-1' });
     for (let attempt = 1; attempt <= 5; attempt += 1) {

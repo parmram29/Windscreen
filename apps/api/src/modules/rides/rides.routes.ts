@@ -108,7 +108,8 @@ export function rideRoutes(deps: RideRoutesDeps) {
         {
           preHandler: signedIn,
           schema: {
-            summary: `Driver: ${step} the ride`,
+            summary:
+              step === 'complete' ? 'End the ride (driver or rider)' : `Driver: ${step} the ride`,
             params: RideIdParams,
             response: { 200: RideView },
           },

@@ -1,5 +1,6 @@
 import { xcd, type TaxiPricing, type TierRates } from '@windscreen/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DrizzleRideRepository } from '../src/modules/rides/rides.repository.ts';
 import { createTestApp, NOW, type TestApp } from './harness.ts';
 import { approveDriver, asUser } from './flows.ts';
 
@@ -222,6 +223,46 @@ describe('the ride from request to drop-off', () => {
   });
 });
 
+describe('when something goes wrong on the way', () => {
+  async function suspend(sub: string) {
+    return t.app.inject({
+      method: 'POST',
+      url: `/v1/admin/drivers/${sub}/suspend`,
+      headers: await asUser(t, 'staff-1', ['admin']),
+      payload: { reason: 'Complaint under investigation' },
+    });
+  }
+
+  it('lets the rider end the ride if the driver cannot, so they can book again', async () => {
+    const ride = await rideAtPickup();
+    await step('driver-1', ride.id, 'start', { pin: ride.pin });
+    const ended = await step('rider-1', ride.id, 'complete');
+    expect(ended.statusCode).toBe(200);
+    expect(ended.json()).toMatchObject({ status: 'completed' });
+    expect(await t.auditActions()).toContain('ride.completed');
+    expect((await book('rider-1')).statusCode).toBe(201);
+  });
+
+  it('stops a driver suspended after accepting from picking up the rider', async () => {
+    const booked = (await book()).json();
+    await step('driver-1', booked.id, 'accept');
+    expect((await suspend('driver-1')).statusCode).toBe(200);
+
+    const arrive = await step('driver-1', booked.id, 'arrive');
+    expect(arrive.statusCode).toBe(422);
+    expect(arrive.json().detail).toContain('suspended');
+    // They can still let the rider go, so the rider can book someone else.
+    expect((await step('driver-1', booked.id, 'cancel', {})).statusCode).toBe(200);
+  });
+
+  it('lets a driver suspended mid-ride finish it rather than strand the rider', async () => {
+    const ride = await rideAtPickup();
+    await step('driver-1', ride.id, 'start', { pin: ride.pin });
+    await suspend('driver-1');
+    expect((await step('driver-1', ride.id, 'complete')).statusCode).toBe(200);
+  });
+});
+
 describe('the start PIN', () => {
   it('refuses a wrong PIN and says how many tries are left', async () => {
     const ride = await rideAtPickup();
@@ -251,6 +292,8 @@ describe('the start PIN', () => {
     );
     expect(results.filter((r) => r.statusCode === 422)).toHaveLength(5);
     expect(results.filter((r) => r.statusCode === 423)).toHaveLength(5);
+    // The lock is recorded once, by the try that used up the last attempt.
+    expect((await t.auditActions()).filter((a) => a === 'ride.pin_locked')).toHaveLength(1);
   });
 
   it('cannot be tried by the rider or anyone else', async () => {
@@ -319,6 +362,23 @@ describe('live location', () => {
     await step('rider-1', booked.id, 'cancel', {});
     const result: unknown = await t.db.execute('SELECT count(*)::int AS n FROM ride_positions');
     expect((result as { rows: { n: number }[] }).rows[0]?.n).toBe(0);
+  });
+
+  it('never stores a position for a ride that has already ended', async () => {
+    const booked = (await book()).json();
+    await step('driver-1', booked.id, 'accept');
+    await step('rider-1', booked.id, 'cancel', {});
+    // The service checks the status first; the repository checks it again under a lock, which
+    // is what stops a position sent while the ride was ending from landing after the clean-up.
+    const repository = new DrizzleRideRepository(t.db);
+    const saved = await repository.savePosition(booked.id, 'driver', {
+      lat: 12.05,
+      lng: -61.75,
+      accuracyMeters: null,
+      recordedAt: NOW,
+    });
+    expect(saved).toBe(false);
+    expect(await repository.findPosition(booked.id, 'driver')).toBeNull();
   });
 
   it('does not accept positions from people outside the ride', async () => {

@@ -8,6 +8,11 @@ import { err, ok, type Result } from '../shared/result.ts';
  *   requested ─accept─▶ accepted ─arrive─▶ arrived ─start (PIN)─▶ in_progress ─complete─▶ completed
  *       │                  │                  │
  *       └──────────────────┴──── cancel ──────┴──▶ cancelled
+ *
+ * Picking up (arrive, start) needs a driver in good standing at that moment, not only when they
+ * accepted, so a driver suspended in between cannot collect the rider. Either person may end a
+ * ride in progress: a rider whose driver's phone dies or who leaves the car is never stuck in
+ * a ride that keeps sharing their trip and blocks their next booking.
  */
 export const RIDE_STATUSES = [
   'requested',
@@ -66,6 +71,8 @@ export interface RideChange {
 
 export type RideRefusal =
   | { readonly code: 'NOT_PARTICIPANT' }
+  /** The caller is this ride's driver but is not in good standing, so may not pick up. */
+  | { readonly code: 'DRIVER_NOT_ACTIVE' }
   | { readonly code: 'INVALID_TRANSITION'; readonly from: RideStatus }
   | { readonly code: 'WRONG_PIN'; readonly pinAttempts: number; readonly attemptsLeft: number }
   | { readonly code: 'PIN_LOCKED' };
@@ -99,11 +106,13 @@ export function applyRideCommand(
     case 'arrive':
       if (role !== 'driver') return notParticipant;
       if (ride.status !== 'accepted') return invalid;
+      if (!actor.isActiveDriver) return err({ code: 'DRIVER_NOT_ACTIVE' });
       return ok({ ...ride, status: 'arrived', by: 'driver' });
 
     case 'start': {
       if (role !== 'driver') return notParticipant;
       if (ride.status !== 'arrived') return invalid;
+      if (!actor.isActiveDriver) return err({ code: 'DRIVER_NOT_ACTIVE' });
       if (ride.pinAttempts >= policy.maxPinAttempts) return err({ code: 'PIN_LOCKED' });
       if (!command.pinMatches) {
         const pinAttempts = ride.pinAttempts + 1;
@@ -117,14 +126,15 @@ export function applyRideCommand(
     }
 
     case 'complete':
-      if (role !== 'driver') return notParticipant;
+      // A suspended driver may still finish a ride already under way: stopping mid-trip would
+      // leave the rider stranded.
+      if (role === null) return notParticipant;
       if (ride.status !== 'in_progress') return invalid;
-      return ok({ ...ride, status: 'completed', by: 'driver' });
+      return ok({ ...ride, status: 'completed', by: role });
 
     case 'cancel':
       if (role === null) return notParticipant;
-      // Once the rider is in the car the ride is finished, not cancelled; safety issues during
-      // a ride go through the safety report instead.
+      // Once the rider is in the car the ride is ended with 'complete', not cancelled.
       if (!CANCELLABLE.has(ride.status)) return invalid;
       return ok({ ...ride, status: 'cancelled', by: role });
   }

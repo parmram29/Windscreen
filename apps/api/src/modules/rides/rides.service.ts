@@ -216,6 +216,11 @@ export class RideService {
       if (reserved !== null) {
         ride = { ...reserved, pinAttempts: reserved.pinAttempts - 1 };
         pinCorrect = pinMatches(reserved.pin, command.pin);
+      } else {
+        // Another request changed the ride between the read and the count: it used the last
+        // try, or started or cancelled the ride. Judge this request on the ride as it is now,
+        // so the caller gets the true reason and the lock is recorded only once.
+        ride = (await this.#deps.rides.findById(found.id)) ?? found;
       }
     }
 
@@ -233,6 +238,11 @@ export class RideService {
       switch (refusal.code) {
         case 'NOT_PARTICIPANT':
           throw notFound();
+        case 'DRIVER_NOT_ACTIVE':
+          throw new DomainError(
+            'NOT_ELIGIBLE',
+            'Your driver account is suspended, so you cannot pick up riders. Cancel this ride so the rider can book another.',
+          );
         case 'INVALID_TRANSITION':
           throw new DomainError(
             'INVALID_TRANSITION',
@@ -302,13 +312,17 @@ export class RideService {
     if (!canSendLocation(role, ride.status)) {
       throw new DomainError('INVALID_TRANSITION', 'Location sharing is off for this ride now');
     }
-    // The server's clock, not the phone's, says how old a position is.
-    await this.#deps.rides.savePosition(ride.id, role, {
+    // The server's clock, not the phone's, says how old a position is. The repository checks
+    // the status again under a lock, in case the ride ended since it was read above.
+    const saved = await this.#deps.rides.savePosition(ride.id, role, {
       lat: position.lat,
       lng: position.lng,
       accuracyMeters: position.accuracyMeters ?? null,
       recordedAt: this.#deps.now(),
     });
+    if (!saved) {
+      throw new DomainError('INVALID_TRANSITION', 'Location sharing is off for this ride now');
+    }
   }
 
   /**

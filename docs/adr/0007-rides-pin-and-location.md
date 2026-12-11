@@ -16,7 +16,10 @@ the most sensitive data the app will hold.
 **State machine.** `requested → accepted → arrived → in_progress → completed`, with `cancelled`
 reachable before pick-up only. The rules live in `packages/domain/src/rides/ride.ts`. Only an
 active driver of the ride's tier can accept, only the assigned driver moves the ride on, and
-either side can cancel before pick-up. Every write checks a version number, so two requests
+either side can cancel before pick-up. The driver must still be in good standing to arrive and
+start, so a driver suspended after accepting cannot collect the rider; they can cancel, or finish
+a ride already under way. Either side can end a ride in progress, so a rider whose driver's
+phone dies is never left in a ride that keeps sharing the trip and blocks the next booking. Every write checks a version number, so two requests
 racing on one ride cannot both win, and database indexes allow one ride under way per rider and
 per driver. Booking needs an `Idempotency-Key` header, so a retry on a bad connection returns the
 ride already made instead of booking twice; the same key with a different request is refused.
@@ -39,7 +42,9 @@ from logs.
   drop-off; the driver sees the rider only until pick-up.
 - Only the latest position of each side is kept, one row overwritten, never a trail.
 - The server's clock dates each position, and anything older than two minutes is hidden.
-- Positions are deleted in the same transaction that ends the ride.
+- Positions are deleted in the same transaction that ends the ride. Saving a position reads the
+  ride's status under a row lock first, so a position sent while the ride is ending cannot land
+  after the clean-up.
 
 **Sharing a trip.** The rider can make up to three links. Each is 32 random bytes; only a SHA-256
 hash is stored and the token is shown once. A link shows the ride's status, the car and plate,
