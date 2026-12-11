@@ -12,7 +12,8 @@ export type DomainErrorCode =
   | 'PIN_LOCKED'
   | 'NOT_AVAILABLE'
   | 'UPLOAD_MISMATCH'
-  | 'INVALID_INPUT';
+  | 'INVALID_INPUT'
+  | 'FORBIDDEN';
 
 /** One field-level reason a request was refused, safe to show to the caller. */
 export interface Violation {

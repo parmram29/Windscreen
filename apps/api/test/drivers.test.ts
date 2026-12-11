@@ -179,6 +179,27 @@ describe('staff review', () => {
     ]);
   });
 
+  it('does not let staff decide their own application', async () => {
+    const staff = await asUser('staff-1', ['admin', 'rider']);
+    const own = (await apply(staff)).json();
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `/v1/admin/drivers/applications/${own.id as string}/decision`,
+      headers: staff,
+      payload: { status: 'approved', reason: 'Looks fine' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(
+      (
+        await t.app.inject({ method: 'GET', url: '/v1/drivers/applications/me', headers: staff })
+      ).json(),
+    ).toMatchObject({ status: 'pending' });
+    expect(await t.auditActions()).toEqual([
+      'driver_application.submitted',
+      'driver_application.approved',
+    ]);
+  });
+
   it('validates the application id', async () => {
     const res = await t.app.inject({
       method: 'POST',
