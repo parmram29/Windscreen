@@ -34,7 +34,7 @@ export function SiteHeader() {
                 <Link
                   href={href}
                   aria-current={current(href) ? 'page' : undefined}
-                  className={`flex min-h-12 items-center gap-2 border-b-[5px] px-4 text-lg font-bold ${current(href) ? 'border-ink' : 'border-transparent text-muted hover:text-ink'}`}
+                  className={`flex min-h-12 items-center gap-2 border-b-2 px-4 font-semibold ${current(href) ? 'border-ink' : 'border-transparent text-muted hover:text-ink'}`}
                 >
                   <Icon />
                   {label}
@@ -47,7 +47,7 @@ export function SiteHeader() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-ink bg-salt pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-salt/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="grid grid-cols-3">
           {TABS.map(({ href, label, Icon }) => (
@@ -55,7 +55,7 @@ export function SiteHeader() {
               <Link
                 href={href}
                 aria-current={current(href) ? 'page' : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-bold ${current(href) ? 'bg-ink text-salt' : 'text-ink'}`}
+                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-semibold ${current(href) ? 'text-ink' : 'text-muted'}`}
               >
                 <Icon />
                 {label}

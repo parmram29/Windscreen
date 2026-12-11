@@ -1,22 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Anybody, Atkinson_Hyperlegible } from 'next/font/google';
+import { Schibsted_Grotesk } from 'next/font/google';
 import { RegisterServiceWorker } from '@/components/register-sw';
 import { SiteHeader } from '@/components/site-header';
 import './globals.css';
 
-// Anybody has a width axis, so one file gives the wide livery style and a narrow style.
-const anybody = Anybody({
+// One family for everything. Schibsted Grotesk is clear at small sizes and has enough character
+// at large ones that headlines do not need a second face.
+const grotesk = Schibsted_Grotesk({
   subsets: ['latin'],
-  axes: ['wdth'],
-  variable: '--font-anybody',
-  display: 'swap',
-});
-
-// Designed by the Braille Institute for low vision, which suits reading a phone in bright sun.
-const atkinson = Atkinson_Hyperlegible({
-  subsets: ['latin'],
-  weight: ['400', '700'],
-  variable: '--font-atkinson',
+  variable: '--font-grotesk',
   display: 'swap',
 });
 
@@ -39,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en-GD" className={`${anybody.variable} ${atkinson.variable} h-full antialiased`}>
+    <html lang="en-GD" className={`${grotesk.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
@@ -52,13 +44,14 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <main id="main" className="flex flex-1 flex-col">
           {children}
         </main>
-        <footer className="bg-ink pb-24 text-sm text-salt/85 lg:pb-0">
+        <footer className="border-t border-line pb-24 text-sm text-muted lg:pb-0">
           <div className="mx-auto grid max-w-6xl gap-2 px-5 py-8">
             <p className="max-w-[64ch]">
               Routes and fares follow the Grenada Transport Commission schedule from 1 January 2027.
               Windscreen has no live bus tracking, so it never shows arrival times.
             </p>
             <p>Taxi drivers keep the whole fare. Windscreen’s commission is EC$0.00.</p>
+            <p>Map: parish boundaries from geoBoundaries (CC BY 4.0).</p>
           </div>
         </footer>
       </body>

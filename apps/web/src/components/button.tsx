@@ -4,7 +4,7 @@ type Variant = 'primary' | 'quiet' | 'danger';
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-ink text-salt hover:bg-ink/90',
-  quiet: 'bg-transparent text-ink ring-[3px] ring-inset ring-ink hover:bg-ink hover:text-salt',
+  quiet: 'bg-transparent text-ink ring-1 ring-inset ring-ink hover:bg-ink hover:text-salt',
   danger: 'bg-alert text-white hover:brightness-110',
 };
 
@@ -22,7 +22,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-12 items-center justify-center px-6 text-base font-bold transition-colors disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 text-base font-semibold transition-colors disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
       {...rest}
     />
   );

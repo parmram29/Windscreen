@@ -6,12 +6,12 @@ import { checkDriverForm, EMPTY_FORM, type DriverForm, type RuleState } from '@/
 import { useToday } from '@/lib/use-today';
 
 const input =
-  'min-h-12 w-full bg-transparent py-1.5 text-lg font-bold outline-none placeholder:font-normal placeholder:text-edge focus-visible:shadow-none';
+  'min-h-12 w-full bg-transparent py-1.5 text-xl font-medium outline-none placeholder:font-normal placeholder:text-edge focus-visible:shadow-none';
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block border-b-[4px] border-ink focus-within:border-b-[8px] focus-within:pb-0">
-      <span className="block font-bold">{label}</span>
+    <label className="block border-b border-edge focus-within:border-ink focus-within:shadow-[0_1px_0_0_var(--color-ink)]">
+      <span className="block text-sm font-semibold text-muted">{label}</span>
       {children}
     </label>
   );
@@ -27,7 +27,7 @@ function Tick({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
+    <label className="flex min-h-12 cursor-pointer items-center gap-3 font-medium">
       <input
         type="checkbox"
         checked={checked}
@@ -74,7 +74,7 @@ export function DriverCheck() {
         }}
       >
         <fieldset className="grid gap-5">
-          <legend className="display-narrow mb-4 text-3xl">Your vehicle</legend>
+          <legend className="display mb-4 text-xl">Your vehicle</legend>
           <Field label="Plate number">
             <input
               {...text('plate', { autoCapitalize: 'characters', autoComplete: 'off' })}
@@ -105,7 +105,7 @@ export function DriverCheck() {
         </fieldset>
 
         <fieldset className="grid gap-5">
-          <legend className="display-narrow mb-4 text-3xl">As printed on the registration</legend>
+          <legend className="display mb-4 text-xl">As printed on the registration</legend>
           <Field label="Plate number">
             <input {...text('regPlate', { autoCapitalize: 'characters', autoComplete: 'off' })} />
           </Field>
@@ -123,7 +123,7 @@ export function DriverCheck() {
         </fieldset>
 
         <fieldset className="grid gap-4">
-          <legend className="display-narrow mb-4 text-3xl">Insurance and ownership</legend>
+          <legend className="display mb-4 text-xl">Insurance and ownership</legend>
           <Tick
             label="Covers carrying paying passengers"
             checked={form.coversHire}
@@ -164,7 +164,7 @@ export function DriverCheck() {
       </form>
 
       <aside aria-labelledby="checklist" className="lg:sticky lg:top-6">
-        <h3 id="checklist" className="display-narrow text-3xl">
+        <h3 id="checklist" className="display text-xl">
           What the sign-up checks
         </h3>
         <div
@@ -178,7 +178,7 @@ export function DriverCheck() {
           {rules.map((rule) => (
             <span
               key={rule.code}
-              className={`h-3 flex-1 transition-colors duration-300 ${rule.state === 'pass' ? 'bg-ink' : rule.state === 'fail' ? 'bg-alert' : 'bg-line'}`}
+              className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${rule.state === 'pass' ? 'bg-ink' : rule.state === 'fail' ? 'bg-alert' : 'bg-line'}`}
             />
           ))}
         </div>
@@ -187,14 +187,14 @@ export function DriverCheck() {
             <li key={rule.code} className="flex gap-4 border-b border-line py-3">
               <span
                 aria-hidden
-                className={`w-6 shrink-0 text-xl font-black ${rule.state === 'fail' ? 'text-alert' : ''}`}
+                className={`w-6 shrink-0 text-xl font-bold ${rule.state === 'fail' ? 'text-alert' : ''}`}
               >
                 {STATE[rule.state].glyph}
               </span>
               <span>
-                <span className="block font-bold">{rule.title}</span>
+                <span className="block font-semibold">{rule.title}</span>
                 <span
-                  className={`block text-sm ${rule.state === 'fail' ? 'font-bold text-alert' : 'text-muted'}`}
+                  className={`block text-sm ${rule.state === 'fail' ? 'font-semibold text-alert' : 'text-muted'}`}
                 >
                   {rule.state === 'fail' ? rule.message : STATE[rule.state].word}
                 </span>
@@ -203,14 +203,14 @@ export function DriverCheck() {
           ))}
         </ul>
         <div
-          className={`mt-6 px-5 py-6 ${tier === null ? 'border-[3px] border-dashed border-edge text-muted' : 'animate-settle bg-ink text-salt'}`}
+          className={`mt-6 px-5 py-6 ${tier === null ? 'rounded-md border border-dashed border-edge text-muted' : 'animate-settle rounded-md bg-ink text-salt'}`}
         >
           {tier === null ? (
-            <p className="font-bold">Pass every rule to see your tier.</p>
+            <p className="font-semibold">Pass every rule to see your tier.</p>
           ) : (
             <>
               <p>Your vehicle would join</p>
-              <p className="display text-6xl">{TIER_PROFILES[tier].label}</p>
+              <p className="display text-5xl">{TIER_PROFILES[tier].label}</p>
               <p className="mt-2 text-sm">
                 A person still checks your documents, and sign-up is not open yet.
               </p>

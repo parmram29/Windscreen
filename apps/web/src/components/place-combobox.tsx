@@ -12,13 +12,11 @@ interface PlaceComboboxProps {
   readonly placeholder: string;
   /** True when text is typed that is not a known place. */
   readonly invalid: boolean;
-  /** The headline field is set huge; the secondary one is set at reading size. */
-  readonly size: 'headline' | 'secondary';
 }
 
 /**
- * A place field set as type, not as a box: a bold label and one thick rule under the text. The
- * suggestions show which zone colours serve each place. ARIA 1.2 combobox, keyboard and
+ * A place field: a small label, then the text on a hairline that turns to ink when it has focus.
+ * The suggestions show which zone colours serve each place. ARIA 1.2 combobox, keyboard and
  * screen-reader friendly.
  */
 export function PlaceCombobox({
@@ -28,7 +26,6 @@ export function PlaceCombobox({
   places,
   placeholder,
   invalid,
-  size,
 }: PlaceComboboxProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -69,15 +66,13 @@ export function PlaceCombobox({
     }
   };
 
-  const headline = size === 'headline';
-
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1 block font-bold">
+      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-muted">
         {label}
       </label>
       <div
-        className={`flex items-center border-b-[5px] ${invalid ? 'border-alert' : 'border-ink'}`}
+        className={`flex items-center border-b ${invalid ? 'border-alert' : 'border-edge'} focus-within:border-ink focus-within:shadow-[0_1px_0_0_var(--color-ink)]`}
       >
         <input
           id={id}
@@ -106,7 +101,7 @@ export function PlaceCombobox({
             setOpen(false);
           }}
           onKeyDown={onKeyDown}
-          className={`w-full min-w-0 bg-transparent outline-none placeholder:text-edge focus-visible:shadow-none ${headline ? 'display min-h-[1.3em] py-2 text-[clamp(2.25rem,9vw,5.25rem)]' : 'min-h-14 py-2 text-xl font-bold'}`}
+          className="min-h-14 w-full min-w-0 bg-transparent py-2 text-2xl font-medium outline-none placeholder:text-edge focus-visible:shadow-none"
         />
         {value !== '' ? (
           <button
@@ -115,7 +110,7 @@ export function PlaceCombobox({
             onClick={() => {
               onChange('');
             }}
-            className="grid size-12 shrink-0 place-items-center text-3xl leading-none"
+            className="grid size-11 shrink-0 place-items-center text-2xl leading-none text-muted"
           >
             <span aria-hidden>×</span>
           </button>
@@ -123,7 +118,7 @@ export function PlaceCombobox({
       </div>
       {invalid ? (
         <div id={`${id}-err`} className="mt-2 grid gap-1">
-          <p className="font-bold text-alert">No bus route names “{value.trim()}”.</p>
+          <p className="font-semibold text-alert">No bus route names “{value.trim()}”.</p>
           {nearby.length > 0 ? (
             <p className="flex flex-wrap items-center gap-x-2">
               <span>Did you mean</span>
@@ -134,7 +129,7 @@ export function PlaceCombobox({
                   onClick={() => {
                     choose(place.name);
                   }}
-                  className="min-h-11 font-bold underline decoration-[3px] underline-offset-[6px]"
+                  className="min-h-11 font-semibold underline underline-offset-4"
                 >
                   {place.name}
                 </button>
@@ -150,7 +145,7 @@ export function PlaceCombobox({
           id={`${id}-list`}
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="animate-settle absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto bg-salt shadow-[0_0_0_3px_var(--color-ink)]"
+          className="animate-settle absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-md bg-salt shadow-[0_8px_24px_-6px_rgb(13_37_56/0.25),0_0_0_1px_var(--color-edge)]"
         >
           {suggestions.map((place, index) => (
             <li
@@ -165,7 +160,7 @@ export function PlaceCombobox({
               onMouseEnter={() => {
                 setActive(index);
               }}
-              className={`flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 text-lg font-bold ${index === active ? 'bg-ink text-salt' : ''}`}
+              className={`flex min-h-12 cursor-pointer items-center justify-between gap-4 px-4 text-lg ${index === active ? 'bg-land' : ''}`}
             >
               <span>
                 {place.name}

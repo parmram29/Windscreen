@@ -9,7 +9,7 @@ interface RidePinProps {
  */
 export function RidePin({ pin }: RidePinProps) {
   return (
-    <section aria-labelledby="pin-heading" className="grid gap-3 border-t-[3px] border-ink py-4">
+    <section aria-labelledby="pin-heading" className="grid gap-3 border-t border-line py-4">
       <h2 id="pin-heading" className="text-base font-semibold">
         Your ride PIN
       </h2>

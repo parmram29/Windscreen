@@ -10,24 +10,24 @@
 @theme {
   --color-salt: #f6f7f5;
   --color-ink: #0d2538;
-  --color-muted: #475a69;
-  --color-line: #c9d2d8;
-  --color-edge: #6c7d8a;
+  --color-muted: #52636f;
+  --color-line: #d5dbde;
+  --color-edge: #75858f;
+  --color-land: #e3e9e5;
   --color-alert: #b3261e;
 
-  --font-display: var(--font-anybody), system-ui, sans-serif;
-  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-sans: var(--font-grotesk), system-ui, sans-serif;
 
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.45;
-  --text-base: 1.125rem;
+  --text-base: 1.0625rem;
   --text-base--line-height: 1.55;
-  --text-lg: 1.375rem;
-  --text-lg--line-height: 1.35;
-  --text-xl: 1.75rem;
-  --text-xl--line-height: 1.2;
-  --text-2xl: 2.25rem;
-  --text-2xl--line-height: 1.1;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.15;
 }
 
 @layer base {
@@ -67,21 +67,19 @@
   }
 }
 
-/* Anybody is a variable-width face. Wide and heavy is the livery look: codes, fares, headlines. */
+/* Headlines: the same family, set a little heavier and tighter. No second face. */
 @utility display {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-stretch: 125%;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
 }
 
-@utility display-narrow {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 75%;
-  letter-spacing: -0.01em;
+/* Route codes and fares: tabular figures so columns of them line up. */
+@utility code {
+  font-weight: 750;
+  letter-spacing: -0.02em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 @utility tabular {
@@ -105,7 +103,7 @@
 }
 
 @utility animate-wipe {
-  animation: wipe 520ms cubic-bezier(0.7, 0, 0.2, 1) both;
+  animation: wipe 420ms cubic-bezier(0.7, 0, 0.2, 1) both;
 }
 
 @keyframes settle {
@@ -121,4 +119,21 @@
 
 @utility animate-settle {
   animation: settle 240ms ease-out both;
+}
+
+@keyframes pulse-once {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@utility animate-pulse-once {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse-once 600ms ease-out both;
 }

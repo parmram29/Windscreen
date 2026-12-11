@@ -11,8 +11,8 @@ export default function ZonesPage() {
   return (
     <div className="pt-8 pb-12">
       <div className="mx-auto grid max-w-6xl gap-3 px-5 pb-8">
-        <h1 className="display text-[clamp(2.5rem,9vw,5.5rem)]">Bus routes and fares</h1>
-        <p className="max-w-[60ch] text-lg">
+        <h1 className="display text-4xl sm:text-5xl">Bus routes and fares</h1>
+        <p className="max-w-[60ch] text-muted">
           Every bus has a coloured sticker at the top left of its windscreen. The colour tells you
           its zone. Pick a colour to see its routes. Fares are for adults, paid in cash, from 1
           January 2027, and EC$1.00 more on Sundays and public holidays.

@@ -21,6 +21,7 @@ This folder is Grenada's public bus network in [GTFS Schedule](https://gtfs.org/
 3. **Which zones leave which terminal:** National Bus Association map posted on its Instagram account (`national_bus_association`): zones 1 to 8 leave St. George's, zones 2, 6 and 9 leave Grenville, zones 5 and 9 leave Sauteurs. The same post says every bus carries its zone colour on a sticker at the top left of the windscreen.
 4. **Terminal location and hours:** Grenada Ports Authority, [Public transportation](https://www.grenadaports.com/index.php/port-services/public-transportation): the St. George's terminal is on Melville Street and buses run regularly on weekdays from 7:00 am to 7:00 pm.
 5. **Terminal coordinates:** town centres from the English Wikipedia articles for St. George's, Grenville and Sauteurs.
+6. **Map outlines:** geoBoundaries gbOpen, Grenada ADM1 (parishes), [geoboundaries.org](https://www.geoboundaries.org), licence CC BY 4.0. Simplified for display by `apps/web/scripts/build-island-map.ts`. Used for the map only; no fares or routes come from it.
 
 ## Known gaps and conflicts
 

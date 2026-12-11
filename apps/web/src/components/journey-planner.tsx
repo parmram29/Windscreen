@@ -1,17 +1,32 @@
 'use client';
 
-import { format, loadBusNetwork, samePlace, type GtfsFiles } from '@windscreen/domain';
+import {
+  format,
+  loadBusNetwork,
+  samePlace,
+  terminalPlaceName,
+  type GtfsFiles,
+} from '@windscreen/domain';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { fareDayFor, placeInfos, planJourney, resolvePlace, type DayMode } from '@/lib/journey';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  fareDayFor,
+  placeInfos,
+  planJourney,
+  resolvePlace,
+  type DayMode,
+  type Leg,
+} from '@/lib/journey';
 import type { Trip } from '@/lib/recent-trips';
+import { summariseTerminals } from '@/lib/terminals';
 import { summariseZones } from '@/lib/zones';
 import { useRecentTrips } from '@/lib/use-recent-trips';
 import { useToday } from '@/lib/use-today';
-import { LegBand } from './leg-band';
+import { IslandMap, type MapMark } from './island-map';
+import { LegRow } from './leg-row';
 import { PlaceCombobox } from './place-combobox';
+import { StickerPicker } from './sticker-picker';
 import { TaxiBand } from './taxi-band';
-import { ZoneWall } from './zone-wall';
 
 const POPULAR: readonly (readonly [string, string])[] = [
   ["St. George's", 'Grand Anse'],
@@ -29,13 +44,15 @@ const DAYS: readonly { mode: DayMode; label: string }[] = [
 export function JourneyPlanner({ files }: { files: GtfsFiles }) {
   const network = useMemo(() => loadBusNetwork(files), [files]);
   const places = useMemo(() => placeInfos(network), [network]);
-  const zoneWall = useMemo(() => summariseZones(network), [network]);
+  const zoneList = useMemo(() => summariseZones(network), [network]);
+  const terminals = useMemo(() => summariseTerminals(network), [network]);
   const today = useToday();
   const params = useSearchParams();
 
   const [fromText, setFromText] = useState(params.get('from') ?? '');
   const [toText, setToText] = useState(params.get('to') ?? '');
   const [mode, setMode] = useState<DayMode>('today');
+  const [selected, setSelected] = useState<string | null>(null);
   const { trips, remember } = useRecentTrips();
   const resultsRef = useRef<HTMLDivElement>(null);
   const picked = useRef(false);
@@ -85,37 +102,71 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
     };
   }, [leadColour]);
 
+  // Pins for the terminals the first result uses: where to get on, where to get off, where to change.
+  const marks = useMemo<MapMark[]>(() => {
+    if (journey === null) return [];
+    const legs: Leg[] = journey.direct[0]
+      ? [journey.direct[0]]
+      : journey.transfers[0]
+        ? [journey.transfers[0].first, journey.transfers[0].second]
+        : [];
+    const hub = journey.transfers[0]?.hub;
+    const out: MapMark[] = [];
+    for (const leg of legs) {
+      const t = terminals.find((x) => x.terminal.name === leg.terminalName);
+      if (t === undefined || out.some((m) => m.terminalId === t.terminal.id)) continue;
+      const town = terminalPlaceName(t.terminal);
+      const role =
+        hub !== undefined && samePlace(hub, town)
+          ? 'Change here'
+          : from !== null && samePlace(from, town)
+            ? 'You get on'
+            : to !== null && samePlace(to, town)
+              ? 'You get off'
+              : undefined;
+      out.push({ terminalId: t.terminal.id, colour: leg.zone.colourHex, role });
+    }
+    // The ends of the trip may be terminal towns even when the bus's own terminal is the other end.
+    const colour = (journey.direct[0] ?? journey.transfers[0]?.first)?.zone.colourHex;
+    for (const t of terminals) {
+      if (colour === undefined || out.some((m) => m.terminalId === t.terminal.id)) continue;
+      const town = terminalPlaceName(t.terminal);
+      if (from !== null && samePlace(from, town))
+        out.push({ terminalId: t.terminal.id, colour, role: 'You get on' });
+      else if (to !== null && samePlace(to, town))
+        out.push({ terminalId: t.terminal.id, colour, role: 'You get off' });
+    }
+    return out;
+  }, [journey, terminals, from, to]);
+
   const setTrip = (a: string, b: string): void => {
     picked.current = true;
     setFromText(a);
     setToText(b);
   };
 
+  const idle = journey === null && !samePlaces;
+
   return (
     <>
-      <section
-        aria-labelledby="ask"
-        className="mx-auto w-full max-w-6xl px-5 pt-4 pb-6 md:pt-8 md:pb-10"
-      >
-        <h1 id="ask" className="sr-only">
-          Find a bus or taxi in Grenada
-        </h1>
-        <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[1.5fr_1fr] lg:items-end">
-          <PlaceCombobox
-            size="headline"
-            label="Going to"
-            value={toText}
-            onChange={(v) => {
-              picked.current = true;
-              setToText(v);
-            }}
-            places={places}
-            placeholder="Gouyave"
-            invalid={toText.trim() !== '' && to === null}
-          />
-          <div className="grid gap-5">
+      <section aria-labelledby="ask" className="mx-auto w-full max-w-6xl px-5 pt-3 pb-8 md:pt-8">
+        <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start">
+          <div className="grid content-start gap-6">
+            <h1 id="ask" className="display text-4xl sm:text-5xl">
+              Where to?
+            </h1>
             <PlaceCombobox
-              size="secondary"
+              label="Going to"
+              value={toText}
+              onChange={(v) => {
+                picked.current = true;
+                setToText(v);
+              }}
+              places={places}
+              placeholder="Gouyave"
+              invalid={toText.trim() !== '' && to === null}
+            />
+            <PlaceCombobox
               label="Starting from (optional)"
               value={fromText}
               onChange={setFromText}
@@ -124,12 +175,12 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
               invalid={fromText.trim() !== '' && from === null}
             />
             <fieldset>
-              <legend className="mb-1 font-bold">Fares for</legend>
-              <div className="grid grid-cols-3">
+              <legend className="mb-2 text-sm font-semibold text-muted">Fares for</legend>
+              <div className="inline-grid grid-cols-3 rounded-full bg-land p-1">
                 {DAYS.map((day) => (
                   <label
                     key={day.mode}
-                    className="grid min-h-12 cursor-pointer place-items-center border-b-[5px] border-line text-lg font-bold has-[:checked]:border-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+                    className="grid min-h-11 cursor-pointer place-items-center rounded-full px-5 font-semibold text-muted has-[:checked]:bg-ink has-[:checked]:text-salt has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
                   >
                     <input
                       type="radio"
@@ -145,43 +196,93 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
                   </label>
                 ))}
               </div>
-              <p className="mt-1 text-sm text-muted">Sunday and holiday fares are EC$1 more.</p>
+              <p className="mt-2 text-sm text-muted">Sunday and holiday fares are EC$1 more.</p>
             </fieldset>
+            {from !== null && to !== null ? (
+              <p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrip(toText, fromText);
+                  }}
+                  className="-ml-2 min-h-11 px-2 font-semibold underline underline-offset-4"
+                >
+                  Swap: going {to} to {from}
+                </button>
+              </p>
+            ) : null}
+          </div>
+
+          <div className={`mx-auto w-full max-w-sm lg:max-w-none ${idle ? '' : 'hidden lg:block'}`}>
+            <IslandMap
+              terminals={terminals}
+              marks={marks}
+              selected={selected}
+              onSelect={setSelected}
+            />
           </div>
         </div>
-        {from === null && to === null && fromText === '' && toText === '' ? (
-          <p className="mt-6 max-w-[52ch] text-lg">
-            Type where you are going. We show the buses that go there, the sticker colour to look
-            for, and the fare. Add where you are starting from to narrow it down.
-          </p>
-        ) : null}
-        {from !== null && to !== null ? (
-          <p className="mt-5">
-            <button
-              type="button"
-              onClick={() => {
-                setTrip(toText, fromText);
-              }}
-              className="-ml-2 min-h-11 px-2 font-bold underline decoration-[3px] underline-offset-[6px]"
-            >
-              Swap, going {to} to {from} instead
-            </button>
-          </p>
-        ) : null}
       </section>
 
       <div aria-live="polite" ref={resultsRef} className="scroll-mt-2">
         {samePlaces ? (
-          <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-bold">
+          <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
             Choose two different places.
           </p>
         ) : journey === null ? (
-          <Idle onPick={setTrip} zones={zoneWall} recent={trips} />
+          <Idle onPick={setTrip} zones={zoneList} recent={trips} />
         ) : (
-          <Results journey={journey} from={from} to={to ?? ''} />
+          <Results
+            journey={journey}
+            from={from}
+            to={to ?? ''}
+            map={
+              <IslandMap
+                terminals={terminals}
+                marks={marks}
+                selected={selected}
+                onSelect={setSelected}
+              />
+            }
+          />
         )}
       </div>
     </>
+  );
+}
+
+function TripList({
+  title,
+  id,
+  items,
+  onPick,
+}: {
+  title: string;
+  id: string;
+  items: readonly (readonly [string, string])[];
+  onPick: (a: string, b: string) => void;
+}) {
+  return (
+    <section aria-labelledby={id} className="mx-auto w-full max-w-6xl px-5 pb-10">
+      <h2 id={id} className="mb-1 text-lg font-semibold">
+        {title}
+      </h2>
+      <ul className="grid gap-x-10 sm:grid-cols-2">
+        {items.map(([a, b]) => (
+          <li key={`${a}>${b}`} className="border-t border-line">
+            <button
+              type="button"
+              onClick={() => {
+                onPick(a, b);
+              }}
+              className="min-h-14 w-full text-left hover:underline hover:underline-offset-4"
+            >
+              {a === '' ? `Going to ${b}` : `${a} to ${b}`}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -197,58 +298,19 @@ function Idle({
   return (
     <>
       {recent.length > 0 ? (
-        <section aria-labelledby="recent" className="mx-auto w-full max-w-6xl px-5 pb-10">
-          <h2 id="recent" className="mb-2 text-xl font-bold">
-            Your recent trips
-          </h2>
-          <ul className="grid gap-x-10 sm:grid-cols-2">
-            {recent.map((trip) => (
-              <li key={`${trip.from ?? ''}>${trip.to}`} className="border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPick(trip.from ?? '', trip.to);
-                  }}
-                  className="min-h-14 w-full text-left text-lg font-bold hover:underline hover:decoration-[3px] hover:underline-offset-[6px]"
-                >
-                  {trip.from === null ? `Going to ${trip.to}` : `${trip.from} to ${trip.to}`}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <TripList
+          title="Your recent trips"
+          id="recent"
+          items={recent.map((t) => [t.from ?? '', t.to] as const)}
+          onPick={onPick}
+        />
       ) : null}
-      <section aria-labelledby="popular" className="mx-auto w-full max-w-6xl px-5 pb-12">
-        <h2 id="popular" className="mb-2 text-xl font-bold">
-          Common trips
+      <TripList title="Common trips" id="popular" items={POPULAR} onPick={onPick} />
+      <section aria-labelledby="wall" className="mx-auto w-full max-w-6xl px-5 pb-12">
+        <h2 id="wall" className="mb-1 text-lg font-semibold">
+          Know the sticker on your bus?
         </h2>
-        <ul className="grid gap-x-10 sm:grid-cols-2">
-          {POPULAR.map(([a, b]) => (
-            <li key={`${a}${b}`} className="border-t border-line">
-              <button
-                type="button"
-                onClick={() => {
-                  onPick(a, b);
-                }}
-                className="min-h-14 w-full text-left text-lg font-bold hover:underline hover:decoration-[3px] hover:underline-offset-[6px]"
-              >
-                {a} to {b}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="wall">
-        <div className="mx-auto max-w-6xl px-5 pb-4">
-          <h2 id="wall" className="text-xl font-bold">
-            Know the sticker on your bus?
-          </h2>
-          <p className="max-w-[56ch] text-muted">
-            Every bus carries its zone colour at the top left of the windscreen. Choose yours to see
-            its routes.
-          </p>
-        </div>
-        <ZoneWall zones={zones} />
+        <StickerPicker zones={zones} />
       </section>
     </>
   );
@@ -258,10 +320,12 @@ function Results({
   journey,
   from,
   to,
+  map,
 }: {
   journey: NonNullable<ReturnType<typeof planJourney>>;
   from: string | null;
   to: string;
+  map: ReactNode;
 }) {
   const { direct, transfers } = journey;
   const [tab, setTab] = useState<'bus' | 'taxi'>('bus');
@@ -271,7 +335,7 @@ function Results({
     direct.length > 0
       ? `${String(direct.length)} ${direct.length === 1 ? 'bus goes' : 'buses go'} ${from === null ? 'to' : `from ${from} to`} ${to}`
       : transfers.length > 0
-        ? `No bus goes straight there. Change at a terminal.`
+        ? 'No bus goes straight there. Change at a terminal.'
         : `No bus route links ${from ?? 'here'} and ${to}`;
 
   return (
@@ -288,27 +352,30 @@ function Results({
       ) : (
         <div id="panel-bus" role="tabpanel" aria-labelledby="tab-bus">
           <div className="mx-auto max-w-6xl px-5 pt-6 pb-5">
-            <h2 className="display-narrow text-[clamp(1.75rem,5vw,2.75rem)]">{heading}</h2>
+            <h2 className="display text-2xl sm:text-3xl">{heading}</h2>
           </div>
 
           {direct.length > 0 ? (
-            <ol>
+            <ol className="border-b border-line">
               {direct.map((leg, i) => (
                 <li key={leg.route.id}>
-                  <LegBand leg={leg} delay={i * 110} />
+                  <LegRow leg={leg} delay={i * 90} />
                 </li>
               ))}
             </ol>
           ) : transfers.length > 0 ? (
-            <ol className="grid grid-cols-[minmax(0,1fr)] gap-10">
+            <ol className="grid grid-cols-[minmax(0,1fr)] gap-8">
               {transfers.map((t, i) => (
-                <li key={t.hub}>
+                <li key={t.hub} className="border-b border-line">
                   <p className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-6 px-5 pb-3">
-                    <span className="text-xl font-bold">Change at {t.hub} Bus Terminal</span>
-                    <span className="font-bold">Both buses together: {format(t.total)}</span>
+                    <span className="text-lg font-semibold">Change at {t.hub} Bus Terminal</span>
+                    <span className="text-muted">
+                      Both buses together:{' '}
+                      <span className="font-semibold text-ink">{format(t.total)}</span>
+                    </span>
                   </p>
-                  <LegBand leg={t.first} delay={i * 120} />
-                  <LegBand leg={t.second} delay={i * 120 + 110} />
+                  <LegRow leg={t.first} delay={i * 100} />
+                  <LegRow leg={t.second} delay={i * 100 + 90} />
                 </li>
               ))}
             </ol>
@@ -318,6 +385,10 @@ function Results({
               nearby town.
             </p>
           )}
+
+          <section aria-label="Map" className="mx-auto max-w-sm px-5 pt-2 pb-6 lg:hidden">
+            {map}
+          </section>
 
           <ShareTrip heading={heading} />
           <div className="mx-auto grid max-w-6xl gap-1 px-5 pb-10 text-muted">
@@ -352,8 +423,8 @@ function ResultTabs({
     { id: 'taxi', label: 'Taxi' },
   ] as const;
   return (
-    <div className="mx-auto max-w-6xl px-5">
-      <div role="tablist" aria-label="Ways to travel" className="grid grid-cols-2 sm:max-w-md">
+    <div className="mx-auto max-w-6xl border-b border-line px-5">
+      <div role="tablist" aria-label="Ways to travel" className="flex gap-6">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -374,7 +445,7 @@ function ResultTabs({
                 document.getElementById(`tab-${next}`)?.focus();
               }
             }}
-            className={`min-h-14 border-b-[5px] text-xl font-bold ${tab === t.id ? 'border-ink' : 'border-line text-muted hover:text-ink'}`}
+            className={`-mb-px min-h-12 border-b-2 text-lg font-semibold ${tab === t.id ? 'border-ink' : 'border-transparent text-muted hover:text-ink'}`}
           >
             {t.label}
           </button>
@@ -400,17 +471,17 @@ function ShareTrip({ heading }: { heading: string }) {
     }
   };
   return (
-    <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-5 py-4">
+    <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-5 py-5">
       <button
         type="button"
         onClick={() => {
           void share();
         }}
-        className="min-h-12 bg-ink px-6 font-bold text-salt"
+        className="min-h-11 rounded-full border border-ink px-5 font-semibold hover:bg-ink hover:text-salt"
       >
         Share this trip
       </button>
-      <p role="status" className="font-bold">
+      <p role="status" className="font-semibold">
         {note}
       </p>
     </div>

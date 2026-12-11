@@ -1,74 +1,84 @@
+import type { BusZone } from '@windscreen/domain';
 import type { Stop } from '@/lib/journey';
 
+const OUTLINE = 'shadow-[0_0_0_1px_var(--color-ink)]';
+
 /**
- * A route as a line of stops, drawn in the band's own text colour so it works on every zone
- * colour. Across the band on a wide screen, down it on a phone. The ride is solid; the rest of
- * the route is faint. Names only: the feed has no coordinates yet.
+ * A route as a transit-style line of stops in the zone's own colour, with a fine ink outline so
+ * the pale colours (white, yellow, pink) still show on paper. Down the page on a phone, across it
+ * on a wide screen. Names only: the feed has no coordinates for places yet.
  */
-export function StopLine({ stops }: { stops: readonly Stop[] }) {
+export function StopLine({ stops, zone }: { stops: readonly Stop[]; zone: BusZone }) {
   const board = stops.findIndex((s) => s.isBoard);
   const alight = stops.findIndex((s) => s.isAlight);
   const from = board === -1 ? 0 : board;
   const to = alight === -1 ? stops.length - 1 : alight;
-  const inRide = (i: number): boolean => i >= from && i <= to;
   const note = (s: Stop): string | null =>
     s.isBoard ? 'You get on' : s.isAlight ? (board === -1 ? 'Your stop' : 'You get off') : null;
+  const segment = (i: number): boolean => i >= from && i < to;
+  const colour = zone.colourHex;
 
   return (
     <>
-      {/* Phone: down the band. */}
       <ol className="md:hidden">
-        {stops.map((stop, i) => (
-          <li key={stop.name} className="relative min-h-12 pl-10">
-            {i < stops.length - 1 ? (
+        {stops.map((stop, i) => {
+          const mark = stop.isBoard || stop.isAlight;
+          return (
+            <li key={stop.name} className="relative min-h-11 pl-9">
+              {i < stops.length - 1 ? (
+                <span
+                  aria-hidden
+                  className={`absolute top-1/2 left-[9px] h-full w-[6px] ${segment(i) ? OUTLINE : 'bg-line'}`}
+                  style={segment(i) ? { backgroundColor: colour } : undefined}
+                />
+              ) : null}
               <span
                 aria-hidden
-                className="absolute top-1/2 left-[13px] h-full w-[5px] bg-current"
-                style={{ opacity: i >= from && i < to ? 1 : 0.28 }}
+                className={`absolute top-1/2 left-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink ${mark ? 'size-5' : 'size-3 bg-salt'}`}
+                style={
+                  mark ? { backgroundColor: stop.isBoard ? colour : 'var(--color-ink)' } : undefined
+                }
               />
-            ) : null}
-            <span
-              aria-hidden
-              className={`absolute top-1/2 left-[15.5px] -translate-x-1/2 -translate-y-1/2 rounded-full border-current bg-[var(--bg)] ${stop.isBoard || stop.isAlight ? 'size-7 border-[8px]' : 'size-4 border-[4px]'}`}
-              style={{ opacity: inRide(i) ? 1 : 0.4 }}
-            />
-            <span
-              className={`flex min-h-12 flex-col justify-center ${note(stop) === null ? '' : 'font-bold'}`}
-              style={{ opacity: inRide(i) ? 1 : 0.7 }}
-            >
-              {stop.name}
-              {note(stop) === null ? null : (
-                <span className="text-sm font-normal">{note(stop)}</span>
-              )}
-            </span>
-          </li>
-        ))}
+              <span
+                className={`flex min-h-11 flex-col justify-center ${mark ? 'font-semibold' : ''}`}
+              >
+                {stop.name}
+                {note(stop) === null ? null : (
+                  <span className="text-sm font-normal text-muted">{note(stop)}</span>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ol>
-      {/* Wide: along the band. */}
       <ol className="hidden md:flex">
-        {stops.map((stop, i) => (
-          <li key={stop.name} className="relative min-w-0 flex-1 pt-10 pr-3">
-            {i < stops.length - 1 ? (
+        {stops.map((stop, i) => {
+          const mark = stop.isBoard || stop.isAlight;
+          return (
+            <li key={stop.name} className="relative min-w-0 flex-1 pt-9 pr-3">
+              {i < stops.length - 1 ? (
+                <span
+                  aria-hidden
+                  className={`absolute top-[11px] left-0 h-[6px] w-full ${segment(i) ? OUTLINE : 'bg-line'}`}
+                  style={segment(i) ? { backgroundColor: colour } : undefined}
+                />
+              ) : null}
               <span
                 aria-hidden
-                className="absolute top-[14px] left-0 h-[5px] w-full bg-current"
-                style={{ opacity: i >= from && i < to ? 1 : 0.28 }}
+                className={`absolute top-3.5 left-0 -translate-y-1/2 rounded-full border-2 border-ink ${mark ? 'size-5' : 'size-3 bg-salt'}`}
+                style={
+                  mark ? { backgroundColor: stop.isBoard ? colour : 'var(--color-ink)' } : undefined
+                }
               />
-            ) : null}
-            <span
-              aria-hidden
-              className={`absolute left-0 -translate-y-1/2 rounded-full border-current bg-[var(--bg)] ${stop.isBoard || stop.isAlight ? 'top-[16.5px] size-8 border-[9px]' : 'top-[16.5px] size-5 border-[5px]'}`}
-              style={{ opacity: inRide(i) ? 1 : 0.4 }}
-            />
-            <span
-              className="block font-bold leading-tight"
-              style={{ opacity: inRide(i) ? 1 : 0.7 }}
-            >
-              {stop.name}
-            </span>
-            {note(stop) === null ? null : <span className="block text-sm">{note(stop)}</span>}
-          </li>
-        ))}
+              <span className={`block leading-tight ${mark ? 'font-semibold' : ''}`}>
+                {stop.name}
+              </span>
+              {note(stop) === null ? null : (
+                <span className="block text-sm text-muted">{note(stop)}</span>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </>
   );

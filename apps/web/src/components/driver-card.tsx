@@ -8,8 +8,8 @@ interface DriverCardProps {
 /** Who is coming. The plate is the largest thing on the card because it is what the rider checks. */
 export function DriverCard({ firstName, vehicle, plate, status }: DriverCardProps) {
   return (
-    <section aria-labelledby="driver-heading" className="grid gap-3 border-t-[3px] border-ink py-4">
-      <p className="text-sm font-semibold font-bold">{status}</p>
+    <section aria-labelledby="driver-heading" className="grid gap-3 border-t border-line py-4">
+      <p className="text-sm font-semibold">{status}</p>
       <div className="flex items-end justify-between gap-4">
         <div>
           <h2 id="driver-heading" className="text-lg font-semibold">
@@ -21,7 +21,7 @@ export function DriverCard({ firstName, vehicle, plate, status }: DriverCardProp
         </div>
         <p
           aria-label={`Plate ${plate}`}
-          className="display-narrow tabular border-[3px] border-ink px-3 py-1 text-2xl font-black tracking-wide"
+          className="code rounded-[4px] border border-ink px-3 py-1 text-2xl tracking-wide"
         >
           {plate}
         </p>
