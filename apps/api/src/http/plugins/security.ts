@@ -4,6 +4,11 @@ import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 
+/** Methods the API's routes use. Anything else is refused at preflight. */
+export const CORS_METHODS = ['GET', 'POST', 'PUT', 'DELETE'] as const;
+/** Request headers a browser client sends: the bearer token, JSON bodies and booking retries. */
+export const CORS_HEADERS = ['Authorization', 'Content-Type', 'Idempotency-Key'] as const;
+
 export interface SecurityOptions {
   readonly corsOrigins: readonly string[];
   readonly requestsPerMinute: number;
@@ -26,8 +31,10 @@ export const securityPlugin = fp(
 
     await app.register(cors, {
       origin: options.corsOrigins.length === 0 ? false : [...options.corsOrigins],
-      methods: ['GET', 'POST'],
-      allowedHeaders: ['Authorization', 'Content-Type'],
+      // Every method and request header a route uses must be listed, or the browser's preflight
+      // fails and the web app cannot call it (http.test.ts checks this against the routes).
+      methods: [...CORS_METHODS],
+      allowedHeaders: [...CORS_HEADERS],
       credentials: false,
       maxAge: 600,
     });
