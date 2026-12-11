@@ -1,25 +1,139 @@
 @import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Windscreen design tokens. See apps/web/DESIGN.md.
+ *
+ * The page is quiet (sea salt and deep water) so that the only saturated colours on screen are
+ * the zone colours from the bus data. Each bus result fills a whole band in its own zone colour,
+ * the way the bus carries it on its windscreen.
+ */
+@theme {
+  --color-salt: #f6f7f5;
+  --color-ink: #0d2538;
+  --color-muted: #52636f;
+  --color-line: #d5dbde;
+  --color-edge: #75858f;
+  --color-land: #e3e9e5;
+  --color-alert: #b3261e;
+
+  --font-sans: var(--font-grotesk), system-ui, sans-serif;
+
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.15;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-salt);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    /* Thick underlines stay unbroken through letters like g and y. */
+    text-decoration-skip-ink: none;
+    overscroll-behavior-y: none;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  button,
+  a,
+  input,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* Visible on salt, on ink, and on every zone colour: a white gap, then an ink ring. */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+/* Headlines: the same family, set a little heavier and tighter. No second face. */
+@utility display {
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+/* Route codes and fares: tabular figures so columns of them line up. */
+@utility code {
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A band is one result: it takes the zone's colours through two custom properties. */
+@utility band {
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+/* The one scripted moment: a result band is pulled across from the left, like a sticker. */
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@utility animate-wipe {
+  animation: wipe 420ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-settle {
+  animation: settle 240ms ease-out both;
+}
+
+@keyframes pulse-once {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@utility animate-pulse-once {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse-once 600ms ease-out both;
 }
