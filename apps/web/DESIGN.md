@@ -55,6 +55,12 @@ labelled as one. See docs/adr/0009-openstreetmap-map.md for the data pipeline an
 - Bus (`/bus`): "Which bus?", the same fields and map, now with the bus line and terminal markers,
   a Today / Sunday / Holiday fare switch, results and the zone stickers. A link offers a taxi for
   the same trip. `/bus/routes` lists every route and fare.
+- Drivers (`/drivers`): the flat-fee ledger, the three taxi types, "How you get verified" (three steps,
+  one button), and the quick vehicle check. `/drivers/verify` is the document flow: one section per
+  document with a photo picker and the details to copy from it, per-document problems shown only
+  after a photo is attached or a check is attempted (never red on an untouched form), and a sticky
+  side panel with documents ready, one button, the result, and the dates each document runs out.
+  Nothing is sent: see docs/adr/0010-driver-verification.md.
 - A route is drawn as a stop line in the zone colour with a fine ink outline, so pale colours
   (white, yellow, pink) still show. Down the page on a phone, across it on a wide screen.
 

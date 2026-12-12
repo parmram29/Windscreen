@@ -1,5 +1,6 @@
 import { PROPOSED_TIER_POLICY, TIER_PROFILES, ZERO, format } from '@windscreen/domain';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { DriverCheck } from '@/components/driver-check';
 
 export const metadata: Metadata = {
@@ -47,6 +48,38 @@ export default function DriversPage() {
         </p>
       </section>
 
+      <section aria-labelledby="verify" className="mx-auto w-full max-w-6xl px-5 pb-12">
+        <h2 id="verify" className="display mb-2 text-2xl sm:text-3xl">
+          How you get verified
+        </h2>
+        <p className="mb-6 max-w-[56ch] text-muted">
+          Riders get into your car because they can trust it. Every driver is checked before their
+          first ride, and again each time a document runs out.
+        </p>
+        <ol className="grid gap-x-10 gap-y-6 md:grid-cols-3">
+          <Step title="Photograph your documents">
+            Registration, insurance, inspection certificate, licence decal, driving licence and a
+            photo of the vehicle.
+          </Step>
+          <Step title="Automatic checks">
+            Dates, plates, names and cover are compared across every document in seconds. Anything
+            wrong comes back to you with what to fix.
+          </Step>
+          <Step title="A person confirms">
+            They compare the photos and confirm the policy with your insurer. If a document runs out
+            later, your account pauses by itself until you renew it.
+          </Step>
+        </ol>
+        <p className="mt-8">
+          <Link
+            href="/drivers/verify"
+            className="inline-flex min-h-12 items-center rounded-[4px] bg-ink px-6 font-semibold text-salt hover:bg-ink/90"
+          >
+            Verify your documents
+          </Link>
+        </p>
+      </section>
+
       <section aria-labelledby="check" className="mx-auto w-full max-w-6xl px-5 pb-16">
         <div className="mb-8 grid gap-2">
           <h2 id="check" className="display text-2xl sm:text-3xl">
@@ -82,6 +115,15 @@ function Row({ k, v, big = false }: { k: string; v: string; big?: boolean }) {
       <dt className={big ? 'font-semibold' : 'text-muted'}>{k}</dt>
       <dd className={big ? 'code text-xl' : ''}>{v}</dd>
     </div>
+  );
+}
+
+function Step({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <li className="border-t border-line pt-3">
+      <p className="text-lg font-semibold">{title}</p>
+      <p className="mt-1 max-w-[34ch] text-muted">{children}</p>
+    </li>
   );
 }
 

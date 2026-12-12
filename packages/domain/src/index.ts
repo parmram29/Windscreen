@@ -9,6 +9,7 @@ export * from './bus/place-names.ts';
 export * from './bus/positions.ts';
 export type * from './bus/types.ts';
 export * from './drivers/eligibility.ts';
+export * from './drivers/verification.ts';
 export * from './geo/geo.ts';
 export * from './money/money.ts';
 export * from './search/plan-trip.ts';
