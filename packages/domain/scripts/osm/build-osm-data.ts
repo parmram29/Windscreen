@@ -71,18 +71,29 @@ writeFileSync(
 // 2. The road each route follows.
 const shapes = new Map<string, RouteShape>();
 const failed: { code: string; why: string }[] = [];
+const missingVias: { code: string; names: string[] }[] = [];
 for (const route of network.routes) {
+  // A line must run from where the bus starts to where it ends. If either end is not on the map,
+  // drawing to some other place would show a route that is not the bus's route.
+  const ends = ['origin', 'destination'].map((role) => route.places.find((p) => p.role === role));
+  const absent = ends.flatMap((end) =>
+    end === undefined || found.has(end.name) ? [] : [end.name],
+  );
+  if (absent.length > 0) {
+    failed.push({ code: route.code, why: `${absent.join(' and ')} not found on the map` });
+    continue;
+  }
   const stops = route.places.flatMap((p) => {
     const hit = found.get(p.name);
     return hit === undefined ? [] : [{ name: p.name, position: hit.position }];
   });
   const result = buildRouteShape(graphs, stops);
-  if ('error' in result)
-    failed.push({
-      code: route.code,
-      why: `${result.error} (${String(stops.length)} of ${String(route.places.length)} places located)`,
-    });
-  else shapes.set(route.id, result);
+  if ('error' in result) failed.push({ code: route.code, why: result.error });
+  else {
+    shapes.set(route.id, result);
+    const lost = route.places.filter((p) => !found.has(p.name)).map((p) => p.name);
+    if (lost.length > 0) missingVias.push({ code: route.code, names: lost });
+  }
 }
 
 const rows = ['shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled'];
@@ -122,6 +133,12 @@ writeFileSync(
     '## Routes not drawn',
     '',
     ...(failed.length === 0 ? ['None.'] : failed.map((f) => `- ${f.code}: ${f.why}`)),
+    '',
+    '## Routes drawn without some places they pass (the line may cut a corner)',
+    '',
+    ...(missingVias.length === 0
+      ? ['None.']
+      : missingVias.map((m) => `- ${m.code}: ${m.names.join(', ')}`)),
     '',
     '## Routes to check by eye before relying on their line',
     '',

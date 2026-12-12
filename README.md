@@ -78,7 +78,7 @@ taxi tier is "not priced yet" instead of showing a made-up number.
 | Tier policy (vehicle age, seats)                                            | `PROPOSED_TIER_POLICY` in the domain package                   |
 | Booking policy (lead time, pet limit)                                       | `DEFAULT_BOOKING_POLICY` in the domain package                 |
 | Public-holiday calendar                                                     | rider ticks "Public holiday" by hand until a calendar is added |
-| Road shapes and place positions                                             | `npm run osm:fetch` then `npm run osm:build` (ADR 0009)        |
+| Road shapes and place positions                                             | imported; rerun `npm run osm:fetch` then `npm run osm:build`   |
 | Zone 12 sticker colour, route 3 terminus, student fares                     | `data/gtfs/SOURCES.md`                                         |
 
 ## Contributing and security

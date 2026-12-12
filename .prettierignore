@@ -5,3 +5,4 @@ coverage
 package-lock.json
 data/gtfs/*.txt
 apps/web/AGENTS.md
+apps/web/public/map/route-shapes.json

@@ -78,6 +78,6 @@ moves only in answer to a touch (opening a row, switching a tab). Reduced motion
 
 ## Not done yet
 
-Pins and route lines for every place and bus (waiting on the OpenStreetMap import: run
-`npm run osm:fetch` then `npm run osm:build`), taxi booking and pricing, the ride screens, and a
-night theme.
+Pins and lines for the places and routes the import could not locate (see `data/osm/IMPORT.md`:
+27 places and 19 routes, mostly Carriacou, Grand Anse Valley and small hamlets), taxi booking and
+pricing, the ride screens, and a night theme.

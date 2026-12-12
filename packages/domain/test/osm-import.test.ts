@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { distanceMeters, polylineLengthMeters, type LatLng } from '../src/index.ts';
 import { buildRouteShape } from '../scripts/osm/build-shape.ts';
 import type { OsmElement, OsmWay } from '../scripts/osm/osm-types.ts';
+import { runOverpass } from '../scripts/osm/overpass.ts';
 import { resolvePlaces } from '../scripts/osm/resolve-places.ts';
 import {
   buildRoadGraph,
@@ -237,5 +238,61 @@ describe('resolvePlaces', () => {
 
   it('measures real distances', () => {
     expect(distanceMeters(A, B)).toBeGreaterThan(4000);
+  });
+});
+
+describe('runOverpass', () => {
+  const ok = (): Response =>
+    new Response(JSON.stringify({ elements: [{ type: 'node', id: 1, lat: 12, lon: -61.7 }] }));
+  const downPage = (): Response =>
+    new Response(
+      '<html><p><strong>Error</strong>: runtime error: open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base</p></html>',
+    );
+  const fast = { retryDelayMs: 0, attemptsPerEndpoint: 2 };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('moves to the next server when one answers 200 with an HTML error page', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      calls.push(url);
+      return Promise.resolve(url.includes('a.example') ? downPage() : ok());
+    });
+    const result = await runOverpass('q', {
+      ...fast,
+      endpoints: ['https://a.example/x', 'https://b.example/x'],
+    });
+    expect(result.elements).toHaveLength(1);
+    expect(calls).toEqual(['https://a.example/x', 'https://b.example/x']);
+  });
+
+  it('retries a busy server, then falls through when the connection drops', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      calls.push(url);
+      if (url.includes('a.example')) return Promise.resolve(new Response('busy', { status: 429 }));
+      if (url.includes('b.example')) return Promise.reject(new Error('Connection reset by peer'));
+      return Promise.resolve(ok());
+    });
+    await runOverpass('q', {
+      ...fast,
+      endpoints: ['https://a.example', 'https://b.example', 'https://c.example'],
+    });
+    expect(calls).toEqual([
+      'https://a.example',
+      'https://a.example',
+      'https://b.example',
+      'https://b.example',
+      'https://c.example',
+    ]);
+  });
+
+  it('lists every server and why it failed when none work', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(downPage()));
+    await expect(
+      runOverpass('q', { ...fast, endpoints: ['https://a.example', 'https://b.example'] }),
+    ).rejects.toThrow(/a\.example: server error: open64[\s\S]*b\.example: server error/);
   });
 });

@@ -16,6 +16,14 @@ export function realNetwork(): BusNetwork {
   return loadBusNetwork(readGtfsDir());
 }
 
+/** The feed as it was before the OpenStreetMap import: no road shapes, no place positions. */
+export function realNetworkWithoutImport(): BusNetwork {
+  const imported = new Set(['shapes.txt', 'windscreen_place_positions.txt']);
+  return loadBusNetwork(
+    Object.fromEntries(Object.entries(readGtfsDir()).filter(([name]) => !imported.has(name))),
+  );
+}
+
 export function withFile(files: GtfsFiles, name: string, text: string): GtfsFiles {
   return { ...files, [name]: text };
 }

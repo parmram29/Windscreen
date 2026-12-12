@@ -10,7 +10,7 @@ import {
   type BusNetwork,
 } from '../src/index.ts';
 import { parseCsv } from '../src/bus/csv.ts';
-import { readGtfsDir, realNetwork, withFile } from './fixtures.ts';
+import { readGtfsDir, realNetwork, realNetworkWithoutImport, withFile } from './fixtures.ts';
 
 describe('parseCsv', () => {
   it('reads quoted fields, escaped quotes, CRLF and a byte-order mark', () => {
@@ -128,7 +128,7 @@ describe('busFare', () => {
 
 describe('findBusMatches', () => {
   it('matches by place name when a route has no shape yet', () => {
-    const network = realNetwork();
+    const network = realNetworkWithoutImport();
     const matches = findBusMatches(
       network,
       { position: { lat: 12.0525, lng: -61.753 }, placeNames: ["St. George's"] },
@@ -144,7 +144,7 @@ describe('findBusMatches', () => {
 
   it('returns nothing when no route serves both ends', () => {
     const matches = findBusMatches(
-      realNetwork(),
+      realNetworkWithoutImport(),
       { position: { lat: 12.0, lng: -61.76 }, placeNames: ['Calliste'] },
       { position: { lat: 12.2, lng: -61.6 }, placeNames: ['Bathway'] },
     );

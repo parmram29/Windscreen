@@ -1,6 +1,6 @@
 # 0009. OpenStreetMap for the street map, route shapes and place positions
 
-- Status: proposed
+- Status: proposed (first import run 2026-12-12: 58 of 85 places located, 30 of 49 routes drawn; see `data/osm/IMPORT.md`)
 - Date: 2026-12-12
 
 ## Context
@@ -24,6 +24,12 @@ OpenStreetMap instead.
     preferring main roads and honouring one-way signs. The feed lists "via" places in schedule
     order, which is not always road order, so vias are ordered by their position along the
     origin-to-destination road. Spurs are removed and the line is simplified to 5 m.
+  - The download tries several public Overpass servers in turn (`overpass-api.de`,
+    `overpass.private.coffee`, `overpass.kumi.systems`), because any one can be down or refuse a
+    cloud address; a server that answers 200 with an HTML error page counts as down. Set
+    `OVERPASS_URL` to use others.
+  - A route is drawn only when both its origin and destination are located, so a line never stops
+    at some other place. Routes missing a via place are listed as possibly cutting a corner.
   - Outputs: `data/gtfs/windscreen_place_positions.txt`, `data/gtfs/shapes.txt`,
     `apps/web/public/map/route-shapes.json`, and `data/osm/IMPORT.md`, which lists what was not
     found and which routes to check by eye.
