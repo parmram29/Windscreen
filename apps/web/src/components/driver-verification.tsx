@@ -1,19 +1,18 @@
 'use client';
 
 import {
-  DOCUMENT_ORDER,
-  DOCUMENT_RULES,
-  expiries,
-  newCase,
+  PAPER_ORDER,
+  PAPER_RULES,
+  paperExpiries,
   PROPOSED_VERIFICATION_POLICY,
-  requiredDocuments,
+  requiredPapers,
   runAutomatedChecks,
-  submitCase,
   TIER_PROFILES,
-  type DocumentKind,
+  type PaperKind,
   type Evidence,
   type Finding,
-  type VerificationCase,
+  type CheckReport,
+  type PaperExpiry,
 } from '@windscreen/domain';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -29,24 +28,20 @@ import {
   type VerifyForm,
 } from '@/lib/verification-form';
 
-const HINTS: Record<DocumentKind, string> = {
-  registration:
+const HINTS: Record<PaperKind, string> = {
+  vehicle_registration:
     'The registration certificate. Lay it flat in daylight and keep the whole page in view.',
-  insurance:
+  hire_insurance:
     'The insurance certificate, not the receipt. It must say it covers carrying paying passengers.',
-  inspection: 'The current police inspection certificate for the vehicle.',
-  licence_decal:
-    'The licence decal on the lower left of the windscreen, photographed from outside so the date can be read.',
-  driver_licence: 'Your driving licence, front and back. Put both sides in one photo or one PDF.',
-  vehicle_photo:
-    'The whole vehicle from the front corner, with the number plate sharp enough to read.',
+  driving_licence: 'Your driving licence, front and back. Put both sides in one photo or one PDF.',
+  driver_photo: 'A clear photo of your face in good light, without sunglasses or a hat.',
   owner_permission: 'The owner’s signed letter saying you may use the vehicle as a taxi.',
 };
 
-const NAME_LABEL: Partial<Record<DocumentKind, string>> = {
-  registration: 'Registered owner',
-  insurance: 'Name insured',
-  driver_licence: 'Name on the licence',
+const NAME_LABEL: Partial<Record<PaperKind, string>> = {
+  vehicle_registration: 'Registered owner',
+  hire_insurance: 'Name insured',
+  driving_licence: 'Name on the licence',
   owner_permission: 'Owner’s name',
 };
 
@@ -62,7 +57,6 @@ export function DriverVerification() {
   const today = useToday();
   const { form, update, clear } = useVerifyDraft();
   const [photos, setPhotos] = useState<Photos>({});
-  const [outcome, setOutcome] = useState<VerificationCase | null>(null);
   const [attempts, setAttempts] = useState(0);
   const outcomeRef = useRef<HTMLDivElement>(null);
 
@@ -71,24 +65,21 @@ export function DriverVerification() {
     () => (today === '' ? null : runAutomatedChecks(input, today)),
     [input, today],
   );
-  const dates = useMemo(
-    () => (today === '' ? [] : expiries(newCase(input), today)),
-    [input, today],
-  );
-  const kinds = requiredDocuments(form.rented ? 'rented' : 'owned');
-  const findings = (kind: DocumentKind | null): Finding[] =>
+  const dates = useMemo(() => (today === '' ? [] : paperExpiries(input, today)), [input, today]);
+  const kinds = requiredPapers(form.rented ? 'rented' : 'owned');
+  const findings = (kind: PaperKind | null): Finding[] =>
     (report?.findings ?? []).filter((f) => f.kind === kind);
 
   const set = <K extends keyof VerifyForm>(key: K, value: VerifyForm[K]): void => {
     update({ ...form, [key]: value });
   };
-  const setDoc = (kind: DocumentKind, patch: Partial<DocForm>): void => {
+  const setDoc = (kind: PaperKind, patch: Partial<DocForm>): void => {
     update({
       ...form,
       docs: { ...form.docs, [kind]: { ...(form.docs[kind] ?? EMPTY_DOC), ...patch } },
     });
   };
-  const setPhoto = (kind: DocumentKind, evidence: Evidence | null): void => {
+  const setPhoto = (kind: PaperKind, evidence: Evidence | null): void => {
     setPhotos((p) => {
       const rest = Object.fromEntries(Object.entries(p).filter(([k]) => k !== kind));
       return evidence === null ? rest : { ...rest, [kind]: evidence };
@@ -101,12 +92,10 @@ export function DriverVerification() {
 
   const submit = (): void => {
     if (today === '') return;
-    const result = submitCase(newCase(input), today);
-    if (result.ok) setOutcome(result.value);
     setAttempts((n) => n + 1);
   };
 
-  const ready = (kind: DocumentKind): boolean =>
+  const ready = (kind: PaperKind): boolean =>
     photos[kind] !== undefined && !findings(kind).some((f) => f.severity === 'blocker');
   const readyCount = kinds.filter(ready).length;
   const generalBlockers = findings(null).filter((f) => f.severity === 'blocker');
@@ -204,7 +193,7 @@ export function DriverVerification() {
           />
         </fieldset>
 
-        {DOCUMENT_ORDER.filter((k) => kinds.includes(k)).map((kind) => (
+        {PAPER_ORDER.filter((k) => kinds.includes(k)).map((kind) => (
           <DocumentSection
             key={kind}
             kind={kind}
@@ -224,7 +213,7 @@ export function DriverVerification() {
 
       <aside aria-labelledby="progress" className="grid gap-6 lg:sticky lg:top-6">
         <div ref={outcomeRef} tabIndex={-1} className="grid gap-6 outline-none">
-          {outcome === null ? null : <Outcome result={outcome} dates={dates} />}
+          {attempts === 0 || report === null ? null : <Outcome report={report} dates={dates} />}
         </div>
 
         <section>
@@ -256,7 +245,7 @@ export function DriverVerification() {
                   href={`#doc-${kind}`}
                   className="font-semibold underline-offset-4 hover:underline"
                 >
-                  {DOCUMENT_RULES[kind].label}
+                  {PAPER_RULES[kind].label}
                 </a>
               </li>
             ))}
@@ -286,7 +275,6 @@ export function DriverVerification() {
             onClick={() => {
               clear();
               setPhotos({});
-              setOutcome(null);
               setAttempts(0);
             }}
             className="justify-self-start text-left font-semibold underline underline-offset-4"
@@ -295,7 +283,7 @@ export function DriverVerification() {
           </button>
         </div>
 
-        {dates.length > 0 && outcome === null ? <Expiries dates={dates} /> : null}
+        {dates.length > 0 && attempts === 0 ? <Expiries dates={dates} /> : null}
       </aside>
     </div>
   );
@@ -310,7 +298,7 @@ function DocumentSection({
   onDoc,
   onPhoto,
 }: {
-  kind: DocumentKind;
+  kind: PaperKind;
   doc: DocForm;
   photo: Evidence | null;
   findings: readonly Finding[];
@@ -318,7 +306,7 @@ function DocumentSection({
   onDoc: (patch: Partial<DocForm>) => void;
   onPhoto: (evidence: Evidence | null) => void;
 }) {
-  const rule = DOCUMENT_RULES[kind];
+  const rule = PAPER_RULES[kind];
   const reads = (d: (typeof rule.details)[number]): boolean => rule.details.includes(d);
   const shown = showProblems
     ? findings.filter((f) => f.code !== 'MISSING_DOCUMENT' || photo === null)
@@ -495,15 +483,9 @@ function DocumentSection({
   );
 }
 
-function Outcome({
-  result,
-  dates,
-}: {
-  result: VerificationCase;
-  dates: ReturnType<typeof expiries>;
-}) {
-  if (result.status === 'needs_changes') {
-    const blockers = result.findings.filter((f) => f.severity === 'blocker');
+function Outcome({ report, dates }: { report: CheckReport; dates: PaperExpiry[] }) {
+  if (!report.ready) {
+    const blockers = report.findings.filter((f) => f.severity === 'blocker');
     return (
       <section aria-labelledby="outcome" className="rounded-[4px] border border-alert px-5 py-5">
         <h3 id="outcome" className="display text-2xl text-alert">
@@ -514,7 +496,7 @@ function Outcome({
             <li key={`${f.code}-${f.kind ?? ''}-${f.message}`}>
               {f.kind === null ? null : (
                 <a href={`#doc-${f.kind}`} className="font-semibold underline underline-offset-4">
-                  {DOCUMENT_RULES[f.kind].label}
+                  {PAPER_RULES[f.kind].label}
                 </a>
               )}
               {f.kind === null ? '' : ': '}
@@ -526,7 +508,7 @@ function Outcome({
       </section>
     );
   }
-  const review = result.findings.filter((f) => f.severity === 'review');
+  const review = report.findings.filter((f) => f.severity === 'review');
   return (
     <>
       <section
@@ -536,9 +518,9 @@ function Outcome({
         <h3 id="outcome" className="display text-2xl">
           Passed every automatic check
         </h3>
-        {result.tier === null ? null : (
+        {report.tier === null ? null : (
           <p className="mt-1">
-            Your vehicle would join <strong>{TIER_PROFILES[result.tier].label}</strong>.
+            Your vehicle would join <strong>{TIER_PROFILES[report.tier].label}</strong>.
           </p>
         )}
         <ol className="mt-4 grid gap-2">
@@ -567,7 +549,7 @@ function Outcome({
   );
 }
 
-function Expiries({ dates }: { dates: ReturnType<typeof expiries> }) {
+function Expiries({ dates }: { dates: PaperExpiry[] }) {
   const days = PROPOSED_VERIFICATION_POLICY.reminderDays;
   return (
     <section aria-labelledby="expiries">
@@ -580,7 +562,7 @@ function Expiries({ dates }: { dates: ReturnType<typeof expiries> }) {
             key={d.kind}
             className="flex items-baseline justify-between gap-4 border-b border-line py-3"
           >
-            <span className="font-semibold">{DOCUMENT_RULES[d.kind].label}</span>
+            <span className="font-semibold">{PAPER_RULES[d.kind].label}</span>
             <span className={d.daysLeft < 0 ? 'font-semibold text-alert' : 'text-muted'}>
               {d.expiresOn}
               {d.daysLeft < 0 ? ', ran out' : `, ${String(d.daysLeft)} days`}

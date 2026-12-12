@@ -1,5 +1,5 @@
 import type { TaxiTier } from '../taxi/tiers.ts';
-import { err, ok, type Result } from '../shared/result.ts';
+import type { DocumentKind } from './documents.ts';
 import {
   assessDriverApplication,
   normalisePlate,
@@ -11,24 +11,19 @@ import {
 } from './eligibility.ts';
 
 /*
- * Driver verification.
+ * Driver paper pre-screen.
  *
  * Grenada has no public service that confirms a plate or an insurance policy (see
- * docs/adr/0010-driver-verification.md), so nothing here can prove a document is genuine. What it
- * does is everything that does not need a person: every document is checked for presence, file
- * quality, dates and agreement with the others; expiry is tracked and a driver is suspended the
- * day a document runs out. A person makes the one decision a machine cannot, and cannot approve
- * until the checks pass and they have ticked what they confirmed outside the app.
+ * docs/adr/0010-driver-verification.md), so nothing here proves a document is genuine. What it does is
+ * everything a computer can do before a person looks: each paper must be attached, a usable file, in
+ * date, and agree with the others on plate, name and cover. It runs in the driver's browser as they
+ * fill in the form, and the same checks can run on the server. Staff still read each original, enter the
+ * expiry date themselves and decide (docs/adr/0006-driver-vetting.md); standing after approval is
+ * `assessStanding` in standing.ts.
  */
 
-export type DocumentKind =
-  | 'registration'
-  | 'inspection'
-  | 'insurance'
-  | 'driver_licence'
-  | 'licence_decal'
-  | 'vehicle_photo'
-  | 'owner_permission';
+/** The same papers the API vets (documents.ts), so the form and the server agree on the list. */
+export type PaperKind = DocumentKind;
 
 /** The file a driver attached. Only its description is kept here; the bytes live in storage. */
 export interface Evidence {
@@ -38,8 +33,8 @@ export interface Evidence {
 }
 
 /** What a driver typed from a document, next to the photo of it. `null` means not given yet. */
-export interface DocumentRecord {
-  readonly kind: DocumentKind;
+export interface PaperRecord {
+  readonly kind: PaperKind;
   readonly evidence: Evidence | null;
   /** Name as printed: the registered owner, the insured, the licence holder, or the owner giving permission. */
   readonly holderName: string | null;
@@ -51,7 +46,7 @@ export interface DocumentRecord {
   readonly vehicle: { readonly make: string; readonly model: string; readonly year: number } | null;
 }
 
-export function blankDocument(kind: DocumentKind): DocumentRecord {
+export function blankPaper(kind: PaperKind): PaperRecord {
   return {
     kind,
     evidence: null,
@@ -66,7 +61,7 @@ export function blankDocument(kind: DocumentKind): DocumentRecord {
 
 type Detail = 'holderName' | 'plateNumber' | 'issuedOn' | 'expiresOn' | 'coversHire' | 'vehicle';
 
-export interface DocumentRule {
+export interface PaperRule {
   readonly label: string;
   /** The details a driver copies from this document. */
   readonly details: readonly Detail[];
@@ -80,40 +75,28 @@ export interface DocumentRule {
  * Which documents are needed and what is read from each. This is a proposal: the Transport
  * Commission and the police may require more or different papers (README, open decisions).
  */
-export const DOCUMENT_RULES: Readonly<Record<DocumentKind, DocumentRule>> = Object.freeze({
-  registration: {
+export const PAPER_RULES: Readonly<Record<PaperKind, PaperRule>> = Object.freeze({
+  vehicle_registration: {
     label: 'Vehicle registration',
-    details: ['holderName', 'plateNumber', 'vehicle'],
-    expires: false,
-    rentedOnly: false,
-  },
-  inspection: {
-    label: 'Inspection certificate',
-    details: ['plateNumber', 'issuedOn', 'expiresOn'],
+    details: ['holderName', 'plateNumber', 'vehicle', 'expiresOn'],
     expires: true,
     rentedOnly: false,
   },
-  insurance: {
+  hire_insurance: {
     label: 'Insurance certificate',
     details: ['holderName', 'plateNumber', 'expiresOn', 'coversHire'],
     expires: true,
     rentedOnly: false,
   },
-  licence_decal: {
-    label: 'Licence decal on the windscreen',
-    details: ['plateNumber', 'expiresOn'],
-    expires: true,
-    rentedOnly: false,
-  },
-  driver_licence: {
+  driving_licence: {
     label: 'Driver’s licence',
     details: ['holderName', 'expiresOn'],
     expires: true,
     rentedOnly: false,
   },
-  vehicle_photo: {
-    label: 'Photo of the vehicle',
-    details: ['plateNumber'],
+  driver_photo: {
+    label: 'Photo of you',
+    details: [],
     expires: false,
     rentedOnly: false,
   },
@@ -125,13 +108,11 @@ export const DOCUMENT_RULES: Readonly<Record<DocumentKind, DocumentRule>> = Obje
   },
 });
 
-export const DOCUMENT_ORDER: readonly DocumentKind[] = [
-  'registration',
-  'insurance',
-  'inspection',
-  'licence_decal',
-  'driver_licence',
-  'vehicle_photo',
+export const PAPER_ORDER: readonly PaperKind[] = [
+  'vehicle_registration',
+  'hire_insurance',
+  'driving_licence',
+  'driver_photo',
   'owner_permission',
 ];
 
@@ -196,7 +177,7 @@ export interface Finding {
   readonly code: FindingCode;
   readonly severity: Severity;
   /** The document it is about, when it is about one. */
-  readonly kind: DocumentKind | null;
+  readonly kind: PaperKind | null;
   /** Written for the driver, saying what to change. */
   readonly message: string;
 }
@@ -208,7 +189,7 @@ export interface CaseInput {
   readonly plateNumber: string;
   readonly vehicle: Vehicle;
   readonly ownership: 'owned' | 'rented';
-  readonly documents: readonly DocumentRecord[];
+  readonly documents: readonly PaperRecord[];
 }
 
 /** What the checks need to know about everyone else. */
@@ -227,8 +208,8 @@ export interface CheckReport {
   readonly tier: TaxiTier | null;
 }
 
-export function requiredDocuments(ownership: 'owned' | 'rented'): DocumentKind[] {
-  return DOCUMENT_ORDER.filter((k) => !DOCUMENT_RULES[k].rentedOnly || ownership === 'rented');
+export function requiredPapers(ownership: 'owned' | 'rented'): PaperKind[] {
+  return PAPER_ORDER.filter((k) => !PAPER_RULES[k].rentedOnly || ownership === 'rented');
 }
 
 const text = (value: string | null): string => (value ?? '').trim();
@@ -285,8 +266,8 @@ export function runAutomatedChecks(
     if (missing) add('MISSING_DETAIL', 'blocker', null, message);
   }
 
-  for (const kind of requiredDocuments(input.ownership)) {
-    const rule = DOCUMENT_RULES[kind];
+  for (const kind of requiredPapers(input.ownership)) {
+    const rule = PAPER_RULES[kind];
     const doc = byKind.get(kind);
     if (doc === undefined || doc.evidence === null) {
       add('MISSING_DOCUMENT', 'blocker', kind, `Add a photo of your ${rule.label.toLowerCase()}`);
@@ -343,7 +324,7 @@ export function runAutomatedChecks(
         );
       }
     }
-    if (kind === 'insurance' && doc.coversHire === false) {
+    if (kind === 'hire_insurance' && doc.coversHire === false) {
       add(
         'INSURANCE_NOT_FOR_HIRE',
         'blocker',
@@ -374,7 +355,7 @@ export function runAutomatedChecks(
         add(
           problem.code,
           'blocker',
-          problem.code === 'VEHICLE_MISMATCH' ? 'registration' : null,
+          problem.code === 'VEHICLE_MISMATCH' ? 'vehicle_registration' : null,
           problem.message,
         );
       }
@@ -395,19 +376,19 @@ const DETAIL_WORDS: Record<Detail, string> = {
   vehicle: 'make, model and year',
 };
 
-type Add = (code: FindingCode, severity: Severity, kind: DocumentKind | null, msg: string) => void;
+type Add = (code: FindingCode, severity: Severity, kind: PaperKind | null, msg: string) => void;
 
 /** Every document and the driver's own entry must show the same plate. */
 function checkPlates(
   input: CaseInput,
-  byKind: ReadonlyMap<DocumentKind, DocumentRecord>,
+  byKind: ReadonlyMap<PaperKind, PaperRecord>,
   add: Add,
   platesInUse: ReadonlySet<string> | undefined,
 ): void {
   const declared = normalisePlate(input.plateNumber);
-  const seen: [DocumentKind, string][] = [];
+  const seen: [PaperKind, string][] = [];
   for (const [kind, doc] of byKind) {
-    if (!DOCUMENT_RULES[kind].details.includes('plateNumber')) continue;
+    if (!PAPER_RULES[kind].details.includes('plateNumber')) continue;
     const plate = normalisePlate(text(doc.plateNumber));
     if (plate !== '') seen.push([kind, plate]);
   }
@@ -432,22 +413,18 @@ function checkPlates(
   }
 }
 
-function checkNames(
-  input: CaseInput,
-  byKind: ReadonlyMap<DocumentKind, DocumentRecord>,
-  add: Add,
-): void {
-  const licence = text(byKind.get('driver_licence')?.holderName ?? null);
+function checkNames(input: CaseInput, byKind: ReadonlyMap<PaperKind, PaperRecord>, add: Add): void {
+  const licence = text(byKind.get('driving_licence')?.holderName ?? null);
   if (licence !== '' && text(input.driverName) !== '' && !sameName(licence, input.driverName)) {
-    add('NAME_MISMATCH', 'review', 'driver_licence', 'The name on the licence differs from yours');
+    add('NAME_MISMATCH', 'review', 'driving_licence', 'The name on the licence differs from yours');
   }
-  const owner = text(byKind.get('registration')?.holderName ?? null);
-  const insured = text(byKind.get('insurance')?.holderName ?? null);
+  const owner = text(byKind.get('vehicle_registration')?.holderName ?? null);
+  const insured = text(byKind.get('hire_insurance')?.holderName ?? null);
   if (owner !== '' && insured !== '' && !sameName(owner, insured)) {
     add(
       'NAME_MISMATCH',
       'review',
-      'insurance',
+      'hire_insurance',
       'The insured name differs from the registered owner. A person will ask why',
     );
   }
@@ -467,10 +444,10 @@ function checkNames(
 /** Builds the sign-up application from the documents, once the ones it reads are filled in. */
 function assembleApplication(
   input: CaseInput,
-  byKind: ReadonlyMap<DocumentKind, DocumentRecord>,
+  byKind: ReadonlyMap<PaperKind, PaperRecord>,
 ): DriverApplication | null {
-  const registration = byKind.get('registration');
-  const insurance = byKind.get('insurance');
+  const registration = byKind.get('vehicle_registration');
+  const insurance = byKind.get('hire_insurance');
   if (
     registration === undefined ||
     registration.vehicle === null ||
@@ -491,222 +468,20 @@ function assembleApplication(
   } as const;
 }
 
-// -------------------------------------------------------------- case
-
-export type CaseStatus = 'draft' | 'needs_changes' | 'in_review' | 'approved' | 'rejected';
-
-export interface CaseEvent {
-  readonly on: string;
-  readonly type: 'submitted' | 'sent_back' | 'approved' | 'rejected' | 'reopened';
-  /** "system" for automatic steps, otherwise the reviewer. */
-  readonly by: string;
-  readonly note: string;
-}
-
-export const REVIEW_CHECKLIST = [
-  'documents_look_genuine',
-  'plate_matches_vehicle_photo',
-  'licence_photo_matches_driver',
-  'insurer_confirmed_policy',
-] as const;
-export type ReviewItem = (typeof REVIEW_CHECKLIST)[number];
-
-export const REVIEW_ITEM_TEXT: Readonly<Record<ReviewItem, string>> = Object.freeze({
-  documents_look_genuine: 'The documents look genuine and unaltered',
-  plate_matches_vehicle_photo: 'The plate in the vehicle photo matches the registration',
-  licence_photo_matches_driver: 'The licence photo matches the driver',
-  insurer_confirmed_policy: 'The insurer confirmed the policy is live and covers hire',
-});
-
-export interface Decision {
-  readonly outcome: 'approve' | 'reject';
-  readonly reviewer: string;
-  readonly note: string;
-  readonly confirmed: readonly ReviewItem[];
-}
-
-export interface VerificationCase {
-  readonly status: CaseStatus;
-  readonly input: CaseInput;
-  readonly findings: readonly Finding[];
-  readonly tier: TaxiTier | null;
-  readonly history: readonly CaseEvent[];
-}
-
-export type VerificationErrorCode =
-  'WRONG_STATE' | 'CHECKS_FAIL' | 'CHECKLIST_INCOMPLETE' | 'REVIEWER_REQUIRED' | 'NOTE_REQUIRED';
-
-export interface VerificationError {
-  readonly code: VerificationErrorCode;
-  readonly message: string;
-}
-
-export function newCase(input: CaseInput): VerificationCase {
-  return { status: 'draft', input, findings: [], tier: null, history: [] };
-}
-
-const wrongState = (c: VerificationCase, wanted: string): VerificationError => ({
-  code: 'WRONG_STATE',
-  message: `This application is ${c.status.replace('_', ' ')}, so it cannot be ${wanted}`,
-});
-
-/** Edits are only allowed before submission or after it was sent back. */
-export function editCase(
-  c: VerificationCase,
-  input: CaseInput,
-): Result<VerificationCase, VerificationError> {
-  if (c.status !== 'draft' && c.status !== 'needs_changes') return err(wrongState(c, 'changed'));
-  return ok({ ...c, input });
-}
-
-/**
- * Sends the application on. The checks decide where it goes: blockers send it back to the
- * driver at once with the reasons; otherwise it waits for a person.
- */
-export function submitCase(
-  c: VerificationCase,
-  today: string,
-  context: CheckContext = {},
-): Result<VerificationCase, VerificationError> {
-  if (c.status !== 'draft' && c.status !== 'needs_changes') return err(wrongState(c, 'submitted'));
-  const report = runAutomatedChecks(c.input, today, context);
-  const history = [
-    ...c.history,
-    { on: today, type: 'submitted', by: 'system', note: '' } satisfies CaseEvent,
-  ];
-  if (!report.ready) {
-    const blockers = report.findings.filter((f) => f.severity === 'blocker').length;
-    return ok({
-      ...c,
-      status: 'needs_changes',
-      findings: report.findings,
-      tier: null,
-      history: [
-        ...history,
-        { on: today, type: 'sent_back', by: 'system', note: `${String(blockers)} to fix` },
-      ],
-    });
-  }
-  return ok({ ...c, status: 'in_review', findings: report.findings, tier: report.tier, history });
-}
-
-/**
- * A reviewer's decision. Approval re-runs the checks (a document may have lapsed while the
- * application waited) and needs every item on the checklist confirmed.
- */
-export function decideCase(
-  c: VerificationCase,
-  decision: Decision,
-  today: string,
-  context: CheckContext = {},
-): Result<VerificationCase, VerificationError> {
-  if (c.status !== 'in_review') return err(wrongState(c, 'decided'));
-  if (decision.reviewer.trim() === '') {
-    return err({ code: 'REVIEWER_REQUIRED', message: 'Say who is making this decision' });
-  }
-  if (decision.outcome === 'reject') {
-    if (decision.note.trim() === '') {
-      return err({ code: 'NOTE_REQUIRED', message: 'Give the driver the reason for rejecting' });
-    }
-    return ok({
-      ...c,
-      status: 'rejected',
-      history: [
-        ...c.history,
-        { on: today, type: 'rejected', by: decision.reviewer, note: decision.note.trim() },
-      ],
-    });
-  }
-  const missing = REVIEW_CHECKLIST.filter((item) => !decision.confirmed.includes(item));
-  if (missing.length > 0) {
-    return err({
-      code: 'CHECKLIST_INCOMPLETE',
-      message: `Confirm: ${missing.map((m) => REVIEW_ITEM_TEXT[m].toLowerCase()).join('; ')}`,
-    });
-  }
-  const report = runAutomatedChecks(c.input, today, context);
-  if (!report.ready) {
-    return err({ code: 'CHECKS_FAIL', message: 'The automatic checks no longer pass' });
-  }
-  return ok({
-    ...c,
-    status: 'approved',
-    findings: report.findings,
-    tier: report.tier,
-    history: [
-      ...c.history,
-      { on: today, type: 'approved', by: decision.reviewer, note: decision.note.trim() },
-    ],
-  });
-}
-
-/** Lets a suspended or rejected driver correct their documents and apply again. */
-export function reopenCase(
-  c: VerificationCase,
-  today: string,
-): Result<VerificationCase, VerificationError> {
-  if (c.status !== 'approved' && c.status !== 'rejected') return err(wrongState(c, 'reopened'));
-  return ok({
-    ...c,
-    status: 'draft',
-    tier: null,
-    history: [...c.history, { on: today, type: 'reopened', by: 'system', note: '' }],
-  });
-}
-
-// ----------------------------------------------------------- standing
-
-export type Standing =
-  | { readonly state: 'not_verified'; readonly canTakeRides: false }
-  | { readonly state: 'active'; readonly canTakeRides: true; readonly expiring: readonly Expiry[] }
-  | {
-      readonly state: 'suspended';
-      readonly canTakeRides: false;
-      readonly lapsed: readonly Expiry[];
-    };
-
-export interface Expiry {
-  readonly kind: DocumentKind;
+export interface PaperExpiry {
+  readonly kind: PaperKind;
   readonly expiresOn: string;
   /** Negative once it has lapsed. */
   readonly daysLeft: number;
 }
 
-/** Every expiring document, soonest first. */
-export function expiries(c: VerificationCase, today: string): Expiry[] {
-  return c.input.documents
-    .flatMap((doc): Expiry[] => {
+/** The dates the driver typed, soonest first, so the form can show when each paper runs out. */
+export function paperExpiries(input: CaseInput, today: string): PaperExpiry[] {
+  return input.documents
+    .flatMap((doc): PaperExpiry[] => {
       const on = text(doc.expiresOn);
-      if (!DOCUMENT_RULES[doc.kind].expires || !isIsoDate(on)) return [];
+      if (!PAPER_RULES[doc.kind].expires || !isIsoDate(on)) return [];
       return [{ kind: doc.kind, expiresOn: on, daysLeft: daysBetween(today, on) }];
     })
     .sort((a, b) => a.daysLeft - b.daysLeft);
-}
-
-/**
- * Whether a driver may take rides today. This is how suspension is automatic: an approved driver
- * is suspended the day any document runs out, with no one needing to notice. `expiring` lists the
- * documents inside the reminder window so the app can say what to renew.
- */
-export function standing(
-  c: VerificationCase,
-  today: string,
-  policy: VerificationPolicy = PROPOSED_VERIFICATION_POLICY,
-): Standing {
-  if (c.status !== 'approved') return { state: 'not_verified', canTakeRides: false };
-  const all = expiries(c, today);
-  const lapsed = all.filter((e) => e.daysLeft < 0);
-  if (lapsed.length > 0) return { state: 'suspended', canTakeRides: false, lapsed };
-  const window = Math.max(...policy.reminderDays);
-  return { state: 'active', canTakeRides: true, expiring: all.filter((e) => e.daysLeft <= window) };
-}
-
-/** Reminders to send today: one per document on each of the policy's reminder days. */
-export function remindersDue(
-  c: VerificationCase,
-  today: string,
-  policy: VerificationPolicy = PROPOSED_VERIFICATION_POLICY,
-): Expiry[] {
-  if (c.status !== 'approved') return [];
-  return expiries(c, today).filter((e) => policy.reminderDays.includes(e.daysLeft));
 }

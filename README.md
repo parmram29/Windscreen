@@ -12,14 +12,16 @@ service fee and keep the whole fare.
 
 ## What's in v1
 
-| Area     | What it does                                                                                                                                                                                                                                                         |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Buses    | All 49 GTC routes in 12 zones (9 mainland, 3 Carriacou) and the 3 mainland terminals. Finds the bus and zone to flag from your location.                                                                                                                             |
-| Fares    | Official bus fares from 1 January 2027, plus the EC$1 Sunday and public-holiday surcharge.                                                                                                                                                                           |
-| Taxis    | Standard, XL and Deluxe tiers. Every quote lists base, per km and per minute. Commission is always zero.                                                                                                                                                             |
-| Booking  | Pets, splitting the fare between riders, booking for someone else, scheduled rides, hourly hire.                                                                                                                                                                     |
-| Drivers  | Document verification: every paper is checked automatically for dates, plates, names and hire cover, then a person decides; expiry suspends a driver by itself. Make, model and year set the tier. No public plate or insurance lookup exists in Grenada (ADR 0010). |
-| Planning | Bus only, taxi only, or a taxi to a terminal and a bus from there when no single bus fits.                                                                                                                                                                           |
+| Area     | What it does                                                                                                                                                                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buses    | All 49 GTC routes in 12 zones (9 mainland, 3 Carriacou) and the 3 mainland terminals. Finds the bus and zone to flag from your location.                                                                                                        |
+| Fares    | Official bus fares from 1 January 2027, plus the EC$1 Sunday and public-holiday surcharge.                                                                                                                                                      |
+| Taxis    | Standard, XL and Deluxe tiers. Every quote lists base, per km and per minute. Commission is always zero.                                                                                                                                        |
+| Booking  | Pets, splitting the fare between riders, booking for someone else, scheduled rides, hourly hire.                                                                                                                                                |
+| Drivers  | Sign-up checks: plate matches the registration, insurance covers hire, owner's permission for rented cars. Make, model and year set the tier. A pre-screen compares dates, plates and names across every document before staff look (ADR 0010). |
+| Vetting  | Staff check uploaded licence, registration, insurance, owner's letter and driver photo. Lapsed documents suspend a driver automatically.                                                                                                        |
+| Rides    | Request, accept, arrive, start with the rider's 4-digit PIN, complete or cancel. Live location during the ride only; share the trip with up to three people.                                                                                    |
+| Planning | Bus only, taxi only, or a taxi to a terminal and a bus from there when no single bus fits.                                                                                                                                                      |
 
 Later: parcel delivery, corporate accounts, the SGU shuttle tracker, offline maps.
 
@@ -67,28 +69,32 @@ system is written up in [apps/web/DESIGN.md](apps/web/DESIGN.md) and shown at `/
 These are deliberately left unset in code. Nothing is invented; unset values make the app say a
 taxi tier is "not priced yet" instead of showing a made-up number.
 
-| Decision                                                                          | Where it goes                                                  |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Taxi base fare, per km, per minute, minimum and hourly rate per tier              | domain `UNSET_PRICING`; a pricing file is planned with the API |
-| Pet fee                                                                           | same file                                                      |
-| Driver service fee (amount and period)                                            | domain `DriverServiceFee`                                      |
-| Payment provider                                                                  | not started                                                    |
-| Street tile server for production (the public OSM server is light-use only)       | `NEXT_PUBLIC_TILE_URL`, see docs/adr/0009                      |
-| Identity provider for sign-in                                                     | planned with the API                                           |
-| Tier policy (vehicle age, seats)                                                  | `PROPOSED_TIER_POLICY` in the domain package                   |
-| Required driver documents, minimum days of life left, reminder days               | `DOCUMENT_RULES`, `PROPOSED_VERIFICATION_POLICY` (ADR 0010)    |
-| A source check of plates and insurance with the IRD, police, Transport Commission | ask the authorities; none is public (ADR 0010)                 |
-| Document storage, retention and data protection for driver papers                 | needs a decision before any upload exists (ADR 0010)           |
-| Reviewer sign-in and screen                                                       | waits for the identity provider                                |
-| Booking policy (lead time, pet limit)                                             | `DEFAULT_BOOKING_POLICY` in the domain package                 |
-| Public-holiday calendar                                                           | rider ticks "Public holiday" by hand until a calendar is added |
-| Road shapes and place positions                                                   | imported; rerun `npm run osm:fetch` then `npm run osm:build`   |
-| Zone 12 sticker colour, route 3 terminus, student fares                           | `data/gtfs/SOURCES.md`                                         |
+| Decision                                                                          | Where it goes                                                    |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Taxi base fare, per km, per minute, minimum and hourly rate per tier              | `TAXI_PRICING_FILE` (see `apps/api/config/pricing.example.json`) |
+| Pet fee                                                                           | same file                                                        |
+| Driver service fee (amount and period)                                            | domain `DriverServiceFee`                                        |
+| Payment provider                                                                  | not started                                                      |
+| Google Maps Platform key, quotas and budget alerts                                | `GOOGLE_MAPS_API_KEY`, Google Cloud console                      |
+| Identity provider for sign-in                                                     | `AUTH_ISSUER`, `AUTH_JWKS_URL`                                   |
+| Tier policy (vehicle age, seats)                                                  | `PROPOSED_TIER_POLICY` in the domain package                     |
+| Booking policy (lead time, pet limit)                                             | `DEFAULT_BOOKING_POLICY` in the domain package                   |
+| Public-holiday calendar                                                           | `publicHolidays` in `apps/api/src/container.ts`                  |
+| Document storage provider (private bucket, malware scan)                          | `DocumentStore` in `apps/api/src/modules/drivers`                |
+| Face-matching provider for driver selfie checks                                   | `PROPOSED_IDENTITY_CHECK_POLICY` in the domain package           |
+| Re-check interval and expiry warning for drivers                                  | `PROPOSED_COMPLIANCE_POLICY` in the domain package               |
+| Police certificate of character for drivers                                       | not modelled (see ADR 0006)                                      |
+| How long ride records and driver documents are kept                               | not decided (see ADR 0006 and 0007)                              |
+| Street tile server for production (the public OSM server is light-use only)       | `NEXT_PUBLIC_TILE_URL`, see docs/adr/0009                        |
+| Road shapes and place positions                                                   | imported; rerun `npm run osm:fetch` then `npm run osm:build`     |
+| A source check of plates and insurance with the IRD, police, Transport Commission | ask the authorities; none is public (ADR 0010)                   |
+| Zone 12 sticker colour, route 3 terminus, student fares                           | `data/gtfs/SOURCES.md`                                           |
 
 ## Contributing and security
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, the code standards and how to open a pull request.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability, the threat model and the controls.
+- [docs/review.md](docs/review.md): what is production-ready and what is still missing.
 
 ## License
 

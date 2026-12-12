@@ -5,7 +5,15 @@ export type DomainErrorCode =
   | 'NOT_ELIGIBLE'
   | 'INVALID_GTFS'
   | 'NOT_FOUND'
-  | 'CONFLICT';
+  | 'CONFLICT'
+  | 'NOT_PRICED'
+  | 'INVALID_TRANSITION'
+  | 'WRONG_PIN'
+  | 'PIN_LOCKED'
+  | 'NOT_AVAILABLE'
+  | 'UPLOAD_MISMATCH'
+  | 'INVALID_INPUT'
+  | 'FORBIDDEN';
 
 /** One field-level reason a request was refused, safe to show to the caller. */
 export interface Violation {

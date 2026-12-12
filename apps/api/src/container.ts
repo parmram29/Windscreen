@@ -1,0 +1,127 @@
+import { resolve } from 'node:path';
+import {
+  PROPOSED_COMPLIANCE_POLICY,
+  PROPOSED_TIER_POLICY,
+  straightLineEstimator,
+} from '@windscreen/domain';
+import { sql } from 'drizzle-orm';
+import { createRemoteJWKSet } from 'jose';
+import pino from 'pino';
+import { LOG_REDACTIONS, type AppDeps } from './app.ts';
+import type { Env } from './config/env.ts';
+import { loadTaxiPricing } from './config/pricing.ts';
+import { connectPostgres, type DatabaseHandle } from './infra/db/database.ts';
+import { readBusNetwork } from './infra/gtfs/read-feed.ts';
+import { GoogleRoutesEstimator } from './infra/maps/google-routes-estimator.ts';
+import { DatabaseAuditLog } from './modules/audit/audit.service.ts';
+import { ComplianceService } from './modules/drivers/compliance.service.ts';
+import { UnconfiguredDocumentStore } from './modules/drivers/document-store.ts';
+import { DrizzleDriverDocumentRepository } from './modules/drivers/documents.repository.ts';
+import { DocumentService } from './modules/drivers/documents.service.ts';
+import { DrizzleDriverProfileRepository } from './modules/drivers/driver-profiles.repository.ts';
+import { DrizzleDriverApplicationRepository } from './modules/drivers/drivers.repository.ts';
+import { DriverService } from './modules/drivers/drivers.service.ts';
+import { DrizzleRideRepository } from './modules/rides/rides.repository.ts';
+import { RideService } from './modules/rides/rides.service.ts';
+import { TripService } from './modules/trips/trips.service.ts';
+
+export interface Container {
+  readonly deps: AppDeps;
+  readonly database: DatabaseHandle;
+}
+
+/**
+ * Composition root: the one place that knows which concrete adapter backs each port. Everything
+ * else receives its dependencies through constructors, which keeps modules testable in isolation.
+ */
+export async function createContainer(env: Env): Promise<Container> {
+  const logger = pino({
+    level: env.LOG_LEVEL,
+    redact: { paths: LOG_REDACTIONS, censor: '[redacted]' },
+  });
+
+  const database = connectPostgres({ url: env.DATABASE_URL, tls: env.DATABASE_TLS });
+  const audit = new DatabaseAuditLog(database.db);
+  const network = await readBusNetwork(resolve(env.GTFS_DIR));
+  const pricing = await loadTaxiPricing(env.TAXI_PRICING_FILE);
+  const now = (): Date => new Date();
+
+  const estimator =
+    env.GOOGLE_MAPS_API_KEY === undefined
+      ? straightLineEstimator
+      : new GoogleRoutesEstimator({ apiKey: env.GOOGLE_MAPS_API_KEY, logger });
+
+  const trips = new TripService({
+    network,
+    pricing,
+    estimator,
+    // Open item: the public holiday calendar is not loaded yet (see README).
+    publicHolidays: new Set<string>(),
+    now,
+  });
+  const documentRepository = new DrizzleDriverDocumentRepository(database.db);
+  const profiles = new DrizzleDriverProfileRepository(database.db);
+  const drivers = new DriverService({
+    repository: new DrizzleDriverApplicationRepository(database.db),
+    documents: documentRepository,
+    audit,
+    tierPolicy: PROPOSED_TIER_POLICY,
+    compliancePolicy: PROPOSED_COMPLIANCE_POLICY,
+    now,
+  });
+  const compliance = new ComplianceService({
+    profiles,
+    documents: documentRepository,
+    audit,
+    policy: PROPOSED_COMPLIANCE_POLICY,
+    now,
+  });
+  const documents = new DocumentService({
+    documents: documentRepository,
+    // Open item: the storage provider is not chosen, so uploads answer 503 (see README).
+    store: new UnconfiguredDocumentStore(),
+    compliance,
+    audit,
+    now,
+  });
+  const rides = new RideService({
+    rides: new DrizzleRideRepository(database.db),
+    profiles,
+    estimator,
+    pricing,
+    audit,
+    now,
+  });
+
+  return {
+    database,
+    deps: {
+      network,
+      trips,
+      drivers,
+      documents,
+      compliance,
+      rides,
+      audit,
+      pingDatabase: async () => {
+        await database.db.execute(sql`SELECT 1`);
+      },
+      auth: {
+        getKey: createRemoteJWKSet(new URL(env.AUTH_JWKS_URL), {
+          timeoutDuration: 3_000,
+          cooldownDuration: 30_000,
+        }),
+        issuer: env.AUTH_ISSUER,
+        audience: env.AUTH_AUDIENCE,
+        rolesClaim: env.AUTH_ROLES_CLAIM,
+      },
+      http: {
+        corsOrigins: env.CORS_ORIGINS,
+        requestsPerMinute: env.RATE_LIMIT_PER_MINUTE,
+        searchRequestsPerMinute: env.SEARCH_RATE_LIMIT_PER_MINUTE,
+        trustProxyHops: env.TRUST_PROXY_HOPS,
+      },
+      logger,
+    },
+  };
+}
