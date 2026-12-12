@@ -42,7 +42,7 @@ const DAYS: readonly { mode: DayMode; label: string }[] = [
  * which bus to take. They share the form and the map, and each links to the other for the same trip.
  */
 export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi' | 'bus' }) {
-  const basePath = kind === 'taxi' ? '/' : '/bus';
+  const basePath = kind === 'taxi' ? '/taxi' : '/bus';
   const network = useMemo(() => loadBusNetwork(files), [files]);
   const places = useMemo(() => placeInfos(network), [network]);
   const zoneList = useMemo(() => summariseZones(network), [network]);
@@ -232,7 +232,7 @@ export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi'
                 to={to ?? ''}
                 mode={mode}
                 onMode={setMode}
-                taxiHref={tripHref('/', from, to)}
+                taxiHref={tripHref('/taxi', from, to)}
               />
             )}
           </div>

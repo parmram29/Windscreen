@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import { buildApp } from '../src/app.ts';
+import type { LocalDocumentStore } from '../src/infra/storage/local-document-store.ts';
 import type { Database } from '../src/infra/db/database.ts';
 import { migrate } from '../src/infra/db/migrator.ts';
 import { schema } from '../src/infra/db/schema.ts';
@@ -47,6 +48,11 @@ export interface TestTokens {
     claims: { sub: string; roles?: string[] },
     overrides?: Partial<TokenOverrides>,
   ): Promise<string>;
+  /** A token with arbitrary claims and no `aud`, like an Amazon Cognito access token. */
+  signRaw(
+    claims: Record<string, unknown> & { sub: string },
+    withAudience: boolean,
+  ): Promise<string>;
   readonly jwks: { keys: JWK[] };
 }
 
@@ -61,6 +67,15 @@ export async function createTestTokens(): Promise<TestTokens> {
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'ES256' };
   return {
     jwks: { keys: [jwk] },
+    signRaw: (claims, withAudience) => {
+      const jwt = new SignJWT(claims)
+        .setProtectedHeader({ alg: 'ES256', kid: 'test-key' })
+        .setSubject(claims.sub)
+        .setIssuer(ISSUER)
+        .setIssuedAt()
+        .setExpirationTime('5m');
+      return (withAudience ? jwt.setAudience(AUDIENCE) : jwt).sign(privateKey);
+    },
     sign: (claims, overrides = {}) =>
       new SignJWT({ app_metadata: { roles: claims.roles ?? [] } })
         .setProtectedHeader({ alg: 'ES256', kid: 'test-key' })
@@ -120,6 +135,8 @@ export async function createTestApp(
     pricing?: TaxiPricing;
     searchRequestsPerMinute?: number;
     store?: DocumentStore;
+    /** Use real signed links on local disk, and serve them, instead of the fake bucket. */
+    localStore?: LocalDocumentStore;
   } = {},
 ): Promise<TestApp> {
   const database = await createTestDatabase();
@@ -159,7 +176,7 @@ export async function createTestApp(
     }),
     documents: new DocumentService({
       documents: documentRepository,
-      store: options.store ?? store,
+      store: options.localStore ?? options.store ?? store,
       compliance,
       audit,
       now,
@@ -174,6 +191,7 @@ export async function createTestApp(
       now,
     }),
     audit,
+    ...(options.localStore === undefined ? {} : { localStore: options.localStore }),
     pingDatabase: async () => {
       await database.db.execute(sql`SELECT 1`);
     },

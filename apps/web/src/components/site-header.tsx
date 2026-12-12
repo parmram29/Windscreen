@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from './logo';
-import { BusIcon, CarIcon, WheelIcon } from './nav-icons';
+import { BusIcon, CarIcon, PersonIcon } from './nav-icons';
 
 const TABS = [
-  { href: '/', label: 'Taxi', Icon: CarIcon },
-  { href: '/bus', label: 'Bus', Icon: BusIcon },
-  { href: '/drivers', label: 'For drivers', Icon: WheelIcon },
+  { href: '/taxi', label: 'Taxi', Icon: CarIcon, also: [] },
+  { href: '/bus', label: 'Bus', Icon: BusIcon, also: [] },
+  // Driver sign-up, document checks and staff review all live under the account.
+  { href: '/account', label: 'Account', Icon: PersonIcon, also: ['/drivers', '/review'] },
 ] as const;
 
 /**
@@ -17,8 +18,8 @@ const TABS = [
  */
 export function SiteHeader() {
   const pathname = usePathname();
-  const current = (href: string): boolean =>
-    href === '/' ? pathname === '/' : pathname.startsWith(href);
+  const current = (tab: (typeof TABS)[number]): boolean =>
+    [tab.href, ...tab.also].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
   return (
     <>
@@ -29,15 +30,15 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex gap-2">
-            {TABS.map(({ href, label, Icon }) => (
-              <li key={href}>
+            {TABS.map((tab) => (
+              <li key={tab.href}>
                 <Link
-                  href={href}
-                  aria-current={current(href) ? 'page' : undefined}
-                  className={`flex min-h-12 items-center gap-2 border-b-2 px-4 font-semibold ${current(href) ? 'border-ink' : 'border-transparent text-muted hover:text-ink'}`}
+                  href={tab.href}
+                  aria-current={current(tab) ? 'page' : undefined}
+                  className={`flex min-h-12 items-center gap-2 border-b-2 px-4 font-semibold ${current(tab) ? 'border-ink' : 'border-transparent text-muted hover:text-ink'}`}
                 >
-                  <Icon />
-                  {label}
+                  <tab.Icon />
+                  {tab.label}
                 </Link>
               </li>
             ))}
@@ -50,15 +51,15 @@ export function SiteHeader() {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-salt/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="grid grid-cols-3">
-          {TABS.map(({ href, label, Icon }) => (
-            <li key={href}>
+          {TABS.map((tab) => (
+            <li key={tab.href}>
               <Link
-                href={href}
-                aria-current={current(href) ? 'page' : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-semibold ${current(href) ? 'text-ink' : 'text-muted'}`}
+                href={tab.href}
+                aria-current={current(tab) ? 'page' : undefined}
+                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm font-semibold ${current(tab) ? 'text-ink' : 'text-muted'}`}
               >
-                <Icon />
-                {label}
+                <tab.Icon />
+                {tab.label}
               </Link>
             </li>
           ))}

@@ -72,9 +72,18 @@ describe('configuration', () => {
     expect(() => loadEnv({ ...valid, NODE_ENV: 'production', DATABASE_TLS: 'false' })).toThrow(
       /TLS/,
     );
-    expect(() => loadEnv({ ...valid, AUTH_JWKS_URL: 'http://auth.example.com/jwks' })).toThrow(
-      ConfigError,
+    const http = { ...valid, AUTH_JWKS_URL: 'http://127.0.0.1:9000/jwks.json' };
+    expect(() => loadEnv({ ...http, NODE_ENV: 'production' })).toThrow(/https/);
+    // Plain http is for the local dev provider only (ADR 0011).
+    expect(loadEnv({ ...http, NODE_ENV: 'development' }).AUTH_JWKS_URL).toBe(http.AUTH_JWKS_URL);
+  });
+
+  it('reads the audience from aud unless told to use client_id', () => {
+    expect(loadEnv(valid).AUTH_AUDIENCE_CLAIM).toBe('aud');
+    expect(loadEnv({ ...valid, AUTH_AUDIENCE_CLAIM: 'client_id' }).AUTH_AUDIENCE_CLAIM).toBe(
+      'client_id',
     );
+    expect(() => loadEnv({ ...valid, AUTH_AUDIENCE_CLAIM: 'sub' })).toThrow(ConfigError);
   });
 
   it('reads taxi rates in cents, leaving unset ones null', async () => {

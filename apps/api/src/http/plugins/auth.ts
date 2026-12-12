@@ -27,6 +27,8 @@ export interface AuthOptions {
   readonly getKey: JWTVerifyGetKey;
   readonly issuer: string;
   readonly audience: string;
+  /** Where the audience lives: `aud` normally, `client_id` in Amazon Cognito access tokens. */
+  readonly audienceClaim?: 'aud' | 'client_id';
   /** Dotted path to the roles array inside the token, such as "app_metadata.roles". */
   readonly rolesClaim: string;
 }
@@ -53,7 +55,8 @@ export const authPlugin = fp(
       try {
         ({ payload } = await jwtVerify(match[1], options.getKey, {
           issuer: options.issuer,
-          audience: options.audience,
+          // Cognito access tokens have no `aud`; their audience is checked below instead.
+          ...(options.audienceClaim === 'client_id' ? {} : { audience: options.audience }),
           algorithms: ALLOWED_ALGORITHMS,
           clockTolerance: 5,
           requiredClaims: ['sub', 'exp'],
@@ -64,6 +67,11 @@ export const authPlugin = fp(
           throw new UnauthorizedError('Your session is not valid; sign in again');
         }
         throw error;
+      }
+
+      if (options.audienceClaim === 'client_id' && payload['client_id'] !== options.audience) {
+        request.log.info('access token rejected: wrong client');
+        throw new UnauthorizedError('Your session is not valid; sign in again');
       }
 
       const principal: Principal = {

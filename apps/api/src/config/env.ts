@@ -40,9 +40,19 @@ const EnvSchema = z
 
     AUTH_ISSUER: z.url(),
     AUTH_AUDIENCE: z.string().min(1),
-    AUTH_JWKS_URL: z.url({ protocol: /^https$/ }),
+    /** `client_id` for Amazon Cognito access tokens, which have no `aud` (ADR 0011). */
+    AUTH_AUDIENCE_CLAIM: z.enum(['aud', 'client_id']).default('aud'),
+    /** https in production; plain http is allowed only for the local dev provider. */
+    AUTH_JWKS_URL: z.url({ protocol: /^https?$/ }),
     /** Dotted path to the array of Windscreen roles inside the access token. */
     AUTH_ROLES_CLAIM: z.string().default('app_metadata.roles'),
+
+    /** Where driver documents live. `local` writes to disk for development; refused in production. */
+    DOCUMENT_STORE: z.enum(['none', 'local']).default('none'),
+    LOCAL_STORAGE_DIR: z.string().default('.dev-storage'),
+    /** The address a browser reaches the API's dev-storage routes at (through the web server). */
+    LOCAL_STORAGE_PUBLIC_URL: z.url().default('http://localhost:3000/api/v1/dev-storage'),
+    LOCAL_STORAGE_SECRET: z.string().min(32).optional(),
 
     GTFS_DIR: z.string().default('../../data/gtfs'),
     /** Path to the JSON file with taxi rates. Absent means no tier is priced yet. */
@@ -56,6 +66,27 @@ const EnvSchema = z
         code: 'custom',
         path: ['DATABASE_TLS'],
         message: 'TLS is required in production',
+      });
+    }
+    if (env.DOCUMENT_STORE === 'local' && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DOCUMENT_STORE'],
+        message: 'Local disk storage is for development only',
+      });
+    }
+    if (env.DOCUMENT_STORE === 'local' && env.LOCAL_STORAGE_SECRET === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['LOCAL_STORAGE_SECRET'],
+        message: 'Set a secret of at least 32 characters to sign storage links',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.AUTH_JWKS_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_JWKS_URL'],
+        message: 'The key set must be served over https in production',
       });
     }
   });

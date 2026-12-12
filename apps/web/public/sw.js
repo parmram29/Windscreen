@@ -3,14 +3,16 @@
  * opened the app it keeps working with no signal: pages and assets are served from the cache and
  * refreshed in the background. Bump VERSION to drop everything older.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `windscreen-${VERSION}`;
 const SHELL = [
   '/',
+  '/taxi',
   '/bus',
   '/bus/routes',
   '/drivers',
   '/drivers/verify',
+  '/account',
   '/icon.svg',
   '/icon-192.png',
 ];
@@ -38,7 +40,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // Only same-origin GETs. Anything else (a future API, payments) always goes to the network.
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  // Sign-in redirects and the API are never cached: they depend on who is asking.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
 
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {

@@ -21,21 +21,24 @@ Because no source check exists, nothing in this app can prove a document is genu
 ## Decision
 
 Verification is layered. A computer does everything it can; a person makes the one decision it cannot.
+The API (ADR 0006, PR "driver vetting") is the source of truth; the pre-screen is a layer in front of it.
 
-1. **Automatic checks** (`packages/domain/src/drivers/verification.ts`, pure and unit tested). Every required
-   document must be attached, an accepted file type and under 10 MB. Every detail is copied from it. Dates
-   must be real, in order, and not already past, with 14 days of life left. Insurance must cover hire. The
-   plate must be identical on the driver's entry and on every document. The vehicle rules from sign-up
-   (age, seats, make, model and year against the registration) run on the registration's details. A
-   shared plate or differing names do not block; they are passed to the reviewer with the reason.
-2. **A person decides.** Approval is only possible from "in review", re-runs the automatic checks the
-   moment it is clicked (a document may have lapsed while waiting), names the reviewer, and requires the
-   reviewer to confirm four things done outside the app: documents look genuine, the plate matches the
-   vehicle photo, the licence photo matches the driver, and the insurer confirmed the policy. Rejection
-   needs a reason the driver can read. Every step is recorded with who and when.
-3. **Expiry is automatic.** `standing()` suspends an approved driver the day any document runs out, with
-   no one needing to notice, and lists documents inside the reminder window (30, 14, 7 and 1 day).
-   Renewing means reopening the case and passing review again.
+1. **Pre-screen, in the browser** (`packages/domain/src/drivers/prescreen.ts`, pure and unit tested). Every
+   required paper is attached, an accepted type and under 10 MB. Details copied from it are real dates,
+   not past, with 14 days left. Insurance covers hire. The plate is identical everywhere. Vehicle rules
+   (age, seats, make, model and year) run on the registration's details. It tells the driver what to fix
+   before anything is sent, and passes the softer differences (shared plate, differing names) on as notes.
+   The server runs its own checks again (`assessDriverApplication`); the pre-screen is a convenience,
+   never the gate.
+2. **Send for review.** A signed-in driver sends the application and then each paper. Each file is declared
+   with its SHA-256, uploaded to a short-lived signed link, then confirmed; the server refuses a file that is
+   not the one declared (`DocumentStore`).
+3. **A person decides** (`/review`, staff only). Staff open each original through a one-minute link, enter the
+   expiry from the paper themselves (the driver's typed date is only a guide), accept or send back with a
+   note, and approve or refuse the application with a reason. A staff member cannot decide their own
+   application. Every step is in the audit log.
+4. **Expiry is automatic.** The daily compliance job suspends a driver the day any document runs out
+   (`assessStanding`).
 
 A source check slots in later as one more reviewer confirmation, or as an automatic check, once the
 authorities agree to one. Asking the Inland Revenue Division, the police and the Transport Commission for
@@ -43,28 +46,32 @@ that arrangement is the most valuable follow-up.
 
 ## What is built now
 
-- The domain rules and state machine above, with tests.
-- The driver's page, `/drivers/verify`: photo and details for each document, live per-document problems,
-  an outcome panel, and the dates each document runs out. It runs entirely in the browser. Typed details are
-  kept in `localStorage` so a reload does not lose them. Photos are never stored. Nothing is sent anywhere
-  and the page says so.
+- The pre-screen and the driver page `/drivers/verify`, wired to the API when signed in; signed out it
+  shows the pre-screen and a link to create a driver account.
+- `/account`: the driver's own application and per-document status, as the API reports it.
+- `/review`: the staff queue described above. The page is a convenience; the API enforces the `admin` role.
+- Sign-in through an OIDC provider (ADR 0011) with a local development provider and local document storage.
+
+## Recommended additions, pending the authorities
+
+The API's list is the licence, registration, hire insurance, a driver photo and, when rented, the owner's
+permission. Research suggests three more that are worth asking the authorities about before launch: the
+police inspection certificate, the licence decal, and a photo of the vehicle showing its plate. Insurer
+confirmation by phone is a reviewer step, not a paper. Adding a paper means changing `DOCUMENT_KINDS` in
+the domain and a migration.
 
 ## What is not built, and why
 
-- **Storage and sending.** There is no backend, so documents are not uploaded and no one can review them.
-  Documents are identity papers: they need encrypted storage, access limited to reviewers, a retention
-  period and a data-protection review under Grenada law, which I have not verified. This needs a decision
-  before any upload exists.
-- **The reviewer screen.** Reviewing needs sign-in and an audit log. A reviewer page in the public app with
-  no sign-in would be worse than none, so the reviewer rules exist (`decideCase`) and the screen waits for
-  authentication.
-- **Reminders.** `remindersDue()` says who to remind today; sending needs a notifier and a scheduler.
+- **Production storage.** Only the local development store exists. A private, encrypted bucket behind the
+  same `DocumentStore` port is the next step, with a retention period and a data-protection review under
+  Grenada law (Data Protection Act No. 1 of 2023, commencement unconfirmed; treat it as applying).
+- **Reminders.** Reminder emails or messages need a notifier and a scheduler; suspension on expiry works.
 - **Reading documents automatically (OCR).** Possible later, but it only saves typing: it cannot tell a
-  genuine document from a forged one, and drivers read their own papers faster than a model on a phone.
+  genuine document from a forged one.
+- **Face matching** between the licence and the photo, and a police certificate of character: undecided.
 
 ## Consequences
 
-- Fraud that passes review (a skilful forgery, a real policy since cancelled) is not caught by the
-  app. The insurer call and the reviewer's judgement are the defence, which is why the insurer
-  confirmation is a required tick and not an optional one.
-- The list of required documents is a proposal. Change `DOCUMENT_RULES` and every check follows.
+- Fraud that passes review (a skilful forgery, a real policy since cancelled) is not caught by the app.
+  The insurer call and the reviewer's judgement are the defence.
+- The list of required papers is a proposal. Change the domain's lists and every check follows.

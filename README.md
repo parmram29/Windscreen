@@ -61,7 +61,30 @@ Node runs the TypeScript directly, so there is no build step for the domain pack
 npm run dev:web
 ```
 
-Bus search, and zones and fares, work from the GTFS feed alone, with no API or keys. The design
+Bus search, and zones and fares, work from the GTFS feed alone, with no API or keys.
+
+### Running everything, with sign-in and driver sign-up
+
+This needs PostgreSQL (any recent version) and runs a development sign-in provider that stands in for
+Amazon Cognito ([ADR 0011](docs/adr/0011-sign-in-and-accounts.md)). Never use it in production; it refuses to start there.
+
+```sh
+# 1. A database and a role (once)
+createdb windscreen        # and a role the API can use; see apps/api/.env.example
+# 2. The API: copy apps/api/.env.example to apps/api/.env, then set DATABASE_URL and the AUTH_* lines
+#    to the development provider (AUTH_ISSUER=http://127.0.0.1:9000,
+#    AUTH_JWKS_URL=http://127.0.0.1:9000/jwks.json, AUTH_ROLES_CLAIM=app_metadata.roles),
+#    DOCUMENT_STORE=local and a LOCAL_STORAGE_SECRET of 32+ characters.
+npm run db:migrate --workspace @windscreen/api
+npm run dev --workspace @windscreen/api
+# 3. The development sign-in provider; list staff emails to give them the admin role
+DEV_IDP_ADMINS=you@example.test npm run dev:idp
+# 4. The web app, with the settings in apps/web/.env.example
+npm run dev:web
+```
+
+Open `http://localhost:3000`, choose Taxi, and create a driver account at the bottom. Sign in with the
+staff email on a second browser profile and open `/review` to approve it. The design
 system is written up in [apps/web/DESIGN.md](apps/web/DESIGN.md) and shown at `/design`.
 
 ## Open decisions

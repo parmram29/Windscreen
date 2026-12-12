@@ -10,7 +10,8 @@
     "start": "node src/server.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate": "node src/infra/db/migrate.ts",
-    "job:driver-compliance": "node src/jobs/driver-compliance.ts"
+    "job:driver-compliance": "node src/jobs/driver-compliance.ts",
+    "dev:idp": "node dev/dev-idp.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",

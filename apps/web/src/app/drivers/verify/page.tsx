@@ -4,7 +4,7 @@ import { DriverVerification } from '@/components/driver-verification';
 export const metadata: Metadata = {
   title: 'Verify your documents',
   description:
-    'Photograph your registration, insurance, inspection, licence decal and driving licence. Windscreen checks the dates, plates and names automatically.',
+    'Photograph your registration, insurance, driving licence and your face. Windscreen checks the dates, plates and names, then sends them to a person for review.',
 };
 
 export default function VerifyPage() {

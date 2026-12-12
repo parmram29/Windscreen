@@ -42,3 +42,10 @@ export const CarIcon = () => (
     <path d="M6.5 19.5 V21 M17.5 19.5 V21" />
   </svg>
 );
+
+export const PersonIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20 Q5.5 14 12 14 Q18.5 14 19 20" />
+  </svg>
+);

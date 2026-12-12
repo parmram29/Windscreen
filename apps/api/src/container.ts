@@ -15,7 +15,8 @@ import { readBusNetwork } from './infra/gtfs/read-feed.ts';
 import { GoogleRoutesEstimator } from './infra/maps/google-routes-estimator.ts';
 import { DatabaseAuditLog } from './modules/audit/audit.service.ts';
 import { ComplianceService } from './modules/drivers/compliance.service.ts';
-import { UnconfiguredDocumentStore } from './modules/drivers/document-store.ts';
+import { LocalDocumentStore } from './infra/storage/local-document-store.ts';
+import { UnconfiguredDocumentStore, type DocumentStore } from './modules/drivers/document-store.ts';
 import { DrizzleDriverDocumentRepository } from './modules/drivers/documents.repository.ts';
 import { DocumentService } from './modules/drivers/documents.service.ts';
 import { DrizzleDriverProfileRepository } from './modules/drivers/driver-profiles.repository.ts';
@@ -76,10 +77,19 @@ export async function createContainer(env: Env): Promise<Container> {
     policy: PROPOSED_COMPLIANCE_POLICY,
     now,
   });
+  // Local disk for development; otherwise uploads answer 503 until a private bucket is wired in.
+  const localStore =
+    env.DOCUMENT_STORE === 'local' && env.LOCAL_STORAGE_SECRET !== undefined
+      ? new LocalDocumentStore({
+          dir: resolve(env.LOCAL_STORAGE_DIR),
+          publicUrl: env.LOCAL_STORAGE_PUBLIC_URL,
+          secret: env.LOCAL_STORAGE_SECRET,
+        })
+      : null;
+  const store: DocumentStore = localStore ?? new UnconfiguredDocumentStore();
   const documents = new DocumentService({
     documents: documentRepository,
-    // Open item: the storage provider is not chosen, so uploads answer 503 (see README).
-    store: new UnconfiguredDocumentStore(),
+    store,
     compliance,
     audit,
     now,
@@ -103,6 +113,7 @@ export async function createContainer(env: Env): Promise<Container> {
       compliance,
       rides,
       audit,
+      ...(localStore === null ? {} : { localStore }),
       pingDatabase: async () => {
         await database.db.execute(sql`SELECT 1`);
       },
@@ -113,6 +124,7 @@ export async function createContainer(env: Env): Promise<Container> {
         }),
         issuer: env.AUTH_ISSUER,
         audience: env.AUTH_AUDIENCE,
+        audienceClaim: env.AUTH_AUDIENCE_CLAIM,
         rolesClaim: env.AUTH_ROLES_CLAIM,
       },
       http: {

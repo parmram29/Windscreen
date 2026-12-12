@@ -26,7 +26,7 @@ npm run check
 
 ## Where code goes
 
-`apps/api` is planned and not in the repository yet; the rows below describe where it will live.
+`apps/api` holds the Fastify API; the rows below describe where each kind of change lives.
 
 | You are changing...                  | Put it in                                |
 | ------------------------------------ | ---------------------------------------- |

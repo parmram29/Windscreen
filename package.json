@@ -16,6 +16,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "dev:api": "npm run dev --workspace @windscreen/api",
+    "dev:idp": "npm run dev:idp --workspace @windscreen/api",
     "dev:web": "npm run dev --workspace @windscreen/web",
     "lint": "eslint . --max-warnings=0 && npm run lint --workspace @windscreen/web",
     "format": "prettier --write .",

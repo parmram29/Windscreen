@@ -13,6 +13,8 @@ import { securityPlugin } from './http/plugins/security.ts';
 import type { FastifyZodInstance } from './http/types.ts';
 import type { AuditLog } from './modules/audit/audit.service.ts';
 import { busRoutes } from './modules/bus/bus.routes.ts';
+import type { LocalDocumentStore } from './infra/storage/local-document-store.ts';
+import { localStorageRoutes } from './infra/storage/local-storage.routes.ts';
 import type { ComplianceService } from './modules/drivers/compliance.service.ts';
 import { documentRoutes } from './modules/drivers/documents.routes.ts';
 import type { DocumentService } from './modules/drivers/documents.service.ts';
@@ -34,11 +36,14 @@ export interface AppDeps {
   readonly compliance: ComplianceService;
   readonly rides: RideService;
   readonly audit: AuditLog;
+  /** Present only when DOCUMENT_STORE=local: serves the signed upload and view links. */
+  readonly localStore?: LocalDocumentStore;
   readonly pingDatabase: () => Promise<void>;
   readonly auth: {
     readonly getKey: JWTVerifyGetKey;
     readonly issuer: string;
     readonly audience: string;
+    readonly audienceClaim?: 'aud' | 'client_id';
     readonly rolesClaim: string;
   };
   readonly http: {
@@ -113,6 +118,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyZodInstance> {
         }),
       );
       await v1.register(rideRoutes({ rides: deps.rides }));
+      if (deps.localStore !== undefined) await v1.register(localStorageRoutes(deps.localStore));
       v1.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: '/v1' },

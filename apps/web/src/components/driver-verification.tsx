@@ -18,6 +18,15 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button } from '@/components/button';
 import { Field, inputClass, Tick } from '@/components/form-fields';
+import { ApiError } from '@/lib/api-client';
+import {
+  papersFor,
+  submitApplication,
+  toApplicationBody,
+  uploadPaper,
+  type UploadStage,
+} from '@/lib/drivers-api';
+import { refreshSession, signInHref, useSession } from '@/lib/use-session';
 import { useToday } from '@/lib/use-today';
 import { useVerifyDraft } from '@/lib/use-verify-draft';
 import {
@@ -56,8 +65,20 @@ function size(bytes: number): string {
 export function DriverVerification() {
   const today = useToday();
   const { form, update, clear } = useVerifyDraft();
-  const [photos, setPhotos] = useState<Photos>({});
+  const session = useSession();
+  const [files, setFiles] = useState<Partial<Record<PaperKind, File>>>({});
   const [attempts, setAttempts] = useState(0);
+  const [sending, setSending] = useState<SendState>({ phase: 'idle', papers: {}, applied: false });
+  const photos = useMemo<Photos>(
+    () =>
+      Object.fromEntries(
+        Object.entries(files).map(([kind, file]) => [
+          kind,
+          { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+        ]),
+      ),
+    [files],
+  );
   const outcomeRef = useRef<HTMLDivElement>(null);
 
   const input = useMemo(() => toCaseInput(form, photos), [form, photos]);
@@ -79,10 +100,10 @@ export function DriverVerification() {
       docs: { ...form.docs, [kind]: { ...(form.docs[kind] ?? EMPTY_DOC), ...patch } },
     });
   };
-  const setPhoto = (kind: PaperKind, evidence: Evidence | null): void => {
-    setPhotos((p) => {
-      const rest = Object.fromEntries(Object.entries(p).filter(([k]) => k !== kind));
-      return evidence === null ? rest : { ...rest, [kind]: evidence };
+  const setFile = (kind: PaperKind, file: File | null): void => {
+    setFiles((current) => {
+      const rest = Object.fromEntries(Object.entries(current).filter(([k]) => k !== kind));
+      return file === null ? rest : { ...rest, [kind]: file };
     });
   };
 
@@ -93,6 +114,45 @@ export function DriverVerification() {
   const submit = (): void => {
     if (today === '') return;
     setAttempts((n) => n + 1);
+  };
+
+  /** Sends the application, then each paper, skipping what already arrived if this is a retry. */
+  const send = async (): Promise<void> => {
+    const rented = form.rented;
+    setSending((s) => ({ ...s, phase: 'sending', message: undefined }));
+    try {
+      if (!sending.applied) {
+        try {
+          await submitApplication(toApplicationBody(form, files.owner_permission !== undefined));
+        } catch (error) {
+          // A waiting application from an earlier try is fine; carry on to the papers.
+          if (!(error instanceof ApiError && error.status === 409)) throw error;
+        }
+        setSending((s) => ({ ...s, applied: true }));
+      }
+      for (const kind of papersFor(rented)) {
+        const file = files[kind];
+        if (file === undefined || sending.papers[kind] === 'done') continue;
+        try {
+          await uploadPaper(kind, file, (stage) => {
+            setSending((s) => ({ ...s, papers: { ...s.papers, [kind]: stage } }));
+          });
+        } catch (error) {
+          setSending((s) => ({ ...s, papers: { ...s.papers, [kind]: 'failed' } }));
+          throw error;
+        }
+      }
+      setSending((s) => ({ ...s, phase: 'done' }));
+      clear();
+      setFiles({});
+      refreshSession();
+    } catch (error) {
+      setSending((s) => ({
+        ...s,
+        phase: 'failed',
+        message: error instanceof Error ? error.message : 'Something went wrong. Try again',
+      }));
+    }
   };
 
   const ready = (kind: PaperKind): boolean =>
@@ -204,8 +264,8 @@ export function DriverVerification() {
             onDoc={(patch) => {
               setDoc(kind, patch);
             }}
-            onPhoto={(evidence) => {
-              setPhoto(kind, evidence);
+            onFile={(file) => {
+              setFile(kind, file);
             }}
           />
         ))}
@@ -213,7 +273,20 @@ export function DriverVerification() {
 
       <aside aria-labelledby="progress" className="grid gap-6 lg:sticky lg:top-6">
         <div ref={outcomeRef} tabIndex={-1} className="grid gap-6 outline-none">
-          {attempts === 0 || report === null ? null : <Outcome report={report} dates={dates} />}
+          {sending.phase === 'done' ? (
+            <Sent />
+          ) : attempts === 0 || report === null ? null : (
+            <Outcome
+              report={report}
+              dates={dates}
+              signedIn={session.status === 'signed-in'}
+              sending={sending}
+              kinds={kinds}
+              onSend={() => {
+                void send();
+              }}
+            />
+          )}
         </div>
 
         <section>
@@ -266,15 +339,15 @@ export function DriverVerification() {
             Check my documents
           </Button>
           <p className="text-muted">
-            This checks everything a computer can: dates, plates, names and cover. Sign-up is not
-            open yet, so nothing is sent. Your typed details stay on this device and the photos are
-            not saved at all.
+            This checks everything a computer can: dates, plates, names and cover. Nothing is sent
+            until you choose to send it for review. Your typed details stay on this device and the
+            photos are not saved here at all.
           </p>
           <button
             type="button"
             onClick={() => {
               clear();
-              setPhotos({});
+              setFiles({});
               setAttempts(0);
             }}
             className="justify-self-start text-left font-semibold underline underline-offset-4"
@@ -296,7 +369,7 @@ function DocumentSection({
   findings,
   showProblems,
   onDoc,
-  onPhoto,
+  onFile,
 }: {
   kind: PaperKind;
   doc: DocForm;
@@ -304,7 +377,7 @@ function DocumentSection({
   findings: readonly Finding[];
   showProblems: boolean;
   onDoc: (patch: Partial<DocForm>) => void;
-  onPhoto: (evidence: Evidence | null) => void;
+  onFile: (file: File | null) => void;
 }) {
   const rule = PAPER_RULES[kind];
   const reads = (d: (typeof rule.details)[number]): boolean => rule.details.includes(d);
@@ -324,9 +397,7 @@ function DocumentSection({
           aria-label={`Photo or PDF of your ${rule.label.toLowerCase()}`}
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file !== undefined) {
-              onPhoto({ fileName: file.name, mimeType: file.type, sizeBytes: file.size });
-            }
+            if (file !== undefined) onFile(file);
           }}
           className="max-w-full text-base file:mr-4 file:min-h-12 file:cursor-pointer file:rounded-[4px] file:border-0 file:bg-ink file:px-5 file:font-semibold file:text-salt hover:file:bg-ink/90"
         />
@@ -337,7 +408,7 @@ function DocumentSection({
           <button
             type="button"
             onClick={() => {
-              onPhoto(null);
+              onFile(null);
             }}
             className="font-semibold underline underline-offset-4"
           >
@@ -483,7 +554,65 @@ function DocumentSection({
   );
 }
 
-function Outcome({ report, dates }: { report: CheckReport; dates: PaperExpiry[] }) {
+interface SendState {
+  readonly phase: 'idle' | 'sending' | 'failed' | 'done';
+  readonly papers: Readonly<Partial<Record<PaperKind, UploadStage | 'failed'>>>;
+  /** True once the application itself is accepted, so a retry only sends the papers still missing. */
+  readonly applied: boolean;
+  readonly message?: string | undefined;
+}
+
+const STAGE_TEXT: Record<UploadStage | 'failed', string> = {
+  preparing: 'Preparing',
+  sending: 'Sending',
+  confirming: 'Checking it arrived',
+  done: 'Sent',
+  failed: 'Not sent',
+};
+
+function progressText(stage: UploadStage | 'failed' | undefined): string {
+  return stage === undefined ? 'Waiting' : STAGE_TEXT[stage];
+}
+
+function Sent() {
+  return (
+    <section
+      aria-labelledby="sent"
+      className="animate-settle rounded-[4px] bg-ink px-5 py-6 text-salt"
+    >
+      <h3 id="sent" className="display text-2xl">
+        Sent for review
+      </h3>
+      <ol className="mt-4 grid gap-2">
+        <li>1. A person compares your documents with what you typed.</li>
+        <li>2. They confirm your insurance with the insurer.</li>
+        <li>3. You are approved and can take rides.</li>
+      </ol>
+      <p className="mt-4">
+        Your account page shows where each document is.{' '}
+        <Link href="/account" className="font-semibold underline underline-offset-4">
+          Go to your account
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+function Outcome({
+  report,
+  dates,
+  signedIn,
+  sending,
+  kinds,
+  onSend,
+}: {
+  report: CheckReport;
+  dates: PaperExpiry[];
+  signedIn: boolean;
+  sending: SendState;
+  kinds: readonly PaperKind[];
+  onSend: () => void;
+}) {
   if (!report.ready) {
     const blockers = report.findings.filter((f) => f.severity === 'blocker');
     return (
@@ -528,9 +657,57 @@ function Outcome({ report, dates }: { report: CheckReport; dates: PaperExpiry[] 
           <li>2. They confirm your insurance with the insurer.</li>
           <li>3. You are approved and can take rides.</li>
         </ol>
-        <p className="mt-4 text-sm">
-          Sign-up is not open yet, so nothing has been sent and you are not registered.
-        </p>
+        <div className="mt-5 grid gap-3">
+          {signedIn ? (
+            <button
+              type="button"
+              onClick={onSend}
+              disabled={sending.phase === 'sending'}
+              className="inline-flex min-h-12 items-center justify-center rounded-[4px] bg-salt px-6 font-semibold text-ink hover:bg-salt/90 disabled:opacity-60"
+            >
+              {sending.phase === 'sending'
+                ? 'Sending…'
+                : sending.phase === 'failed'
+                  ? 'Try sending again'
+                  : 'Send for review'}
+            </button>
+          ) : (
+            <a
+              href={signInHref({ signUp: true, role: 'driver', returnTo: '/drivers/verify' })}
+              className="inline-flex min-h-12 items-center justify-center rounded-[4px] bg-salt px-6 font-semibold text-ink hover:bg-salt/90"
+            >
+              Create a driver account to send these
+            </a>
+          )}
+          {signedIn ? null : (
+            <p className="text-sm">
+              Already have an account?{' '}
+              <a
+                href={signInHref({ returnTo: '/drivers/verify' })}
+                className="font-semibold underline underline-offset-4"
+              >
+                Sign in
+              </a>
+              . Your typed details stay on this device while you do. Photos do not, so you will pick
+              them again.
+            </p>
+          )}
+          {sending.phase === 'idle' ? null : (
+            <ul className="grid gap-1" aria-live="polite">
+              {kinds.map((kind) => (
+                <li key={kind} className="flex justify-between gap-4">
+                  <span>{PAPER_RULES[kind].label}</span>
+                  <span>{progressText(sending.papers[kind])}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {sending.message === undefined ? null : (
+            <p role="alert" className="font-semibold">
+              {sending.message}
+            </p>
+          )}
+        </div>
       </section>
       {review.length > 0 ? (
         <section aria-labelledby="review-notes">
@@ -550,7 +727,6 @@ function Outcome({ report, dates }: { report: CheckReport; dates: PaperExpiry[] 
 }
 
 function Expiries({ dates }: { dates: PaperExpiry[] }) {
-  const days = PROPOSED_VERIFICATION_POLICY.reminderDays;
   return (
     <section aria-labelledby="expiries">
       <h3 id="expiries" className="display text-xl">
@@ -571,9 +747,7 @@ function Expiries({ dates }: { dates: PaperExpiry[] }) {
         ))}
       </ul>
       <p className="mt-3 max-w-[44ch] text-muted">
-        Once sign-up opens you will get a reminder {days.slice(0, -1).join(', ')} and {days.at(-1)}{' '}
-        days before one runs out. The day it does, your account is suspended automatically until you
-        replace it.{' '}
+        The day one runs out, your account is suspended automatically until you replace it.{' '}
         <Link href="/drivers" className="font-semibold text-ink underline underline-offset-4">
           Back to driving
         </Link>

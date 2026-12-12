@@ -42,7 +42,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/test/**', '**/*.test.ts', '**/scripts/**'],
+    files: ['**/test/**', '**/*.test.ts', '**/scripts/**', 'apps/api/dev/**'],
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
