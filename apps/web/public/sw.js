@@ -5,7 +5,15 @@
  */
 const VERSION = 'v3';
 const CACHE = `windscreen-${VERSION}`;
-const SHELL = ['/', '/bus', '/bus/routes', '/drivers', '/drivers/verify', '/icon.svg', '/icon-192.png'];
+const SHELL = [
+  '/',
+  '/bus',
+  '/bus/routes',
+  '/drivers',
+  '/drivers/verify',
+  '/icon.svg',
+  '/icon-192.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
