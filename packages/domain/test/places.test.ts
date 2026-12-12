@@ -3,9 +3,11 @@ import {
   findBusMatchesByPlaceNames,
   findBusTransfers,
   listBusPlaces,
+  loadBusNetwork,
+  positionOfPlace,
   terminalPlaceName,
 } from '../src/index.ts';
-import { realNetwork } from './fixtures.ts';
+import { readGtfsDir, realNetwork } from './fixtures.ts';
 
 const network = realNetwork();
 
@@ -64,5 +66,33 @@ describe('findBusTransfers', () => {
       expect(terminalPlaceName(t.terminal)).not.toBe("St. George's");
       expect(terminalPlaceName(t.terminal)).not.toBe('Sauteurs');
     }
+  });
+});
+
+describe('place positions', () => {
+  const files = Object.fromEntries(
+    Object.entries(readGtfsDir()).filter(([name]) => name !== 'windscreen_place_positions.txt'),
+  );
+  const bare = loadBusNetwork(files);
+
+  it('is empty until the OpenStreetMap import has run, and terminal towns still have a position', () => {
+    expect(bare.placePositions.size).toBe(0);
+    expect(positionOfPlace(bare, "St. George's")).toEqual(bare.terminals[0]?.position);
+    expect(positionOfPlace(bare, 'Gouyave')).toBeNull();
+  });
+
+  it('reads imported positions by any spelling, and rejects ones outside Grenada', () => {
+    const withPositions = loadBusNetwork({
+      ...files,
+      'windscreen_place_positions.txt':
+        'place_name,place_lat,place_lon,osm_ref\nGouyave,12.16500,-61.72600,node/1\n',
+    });
+    expect(positionOfPlace(withPositions, 'GOUYAVE')).toEqual({ lat: 12.165, lng: -61.726 });
+    expect(() =>
+      loadBusNetwork({
+        ...files,
+        'windscreen_place_positions.txt': 'place_name,place_lat,place_lon\nParis,48.85,2.35\n',
+      }),
+    ).toThrow(/not valid/);
   });
 });

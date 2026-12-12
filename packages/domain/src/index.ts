@@ -6,6 +6,7 @@ export * from './bus/fares.ts';
 export * from './bus/gtfs-loader.ts';
 export * from './bus/matching.ts';
 export * from './bus/place-names.ts';
+export * from './bus/positions.ts';
 export type * from './bus/types.ts';
 export * from './drivers/eligibility.ts';
 export * from './geo/geo.ts';

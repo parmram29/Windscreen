@@ -1,32 +1,27 @@
 'use client';
 
 import {
+  distanceMeters,
   format,
   loadBusNetwork,
+  positionOfPlace,
   samePlace,
-  terminalPlaceName,
   type GtfsFiles,
 } from '@windscreen/domain';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  fareDayFor,
-  placeInfos,
-  planJourney,
-  resolvePlace,
-  type DayMode,
-  type Leg,
-} from '@/lib/journey';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { fareDayFor, placeInfos, planJourney, resolvePlace, type DayMode } from '@/lib/journey';
 import type { Trip } from '@/lib/recent-trips';
 import { summariseTerminals } from '@/lib/terminals';
 import { summariseZones } from '@/lib/zones';
 import { useRecentTrips } from '@/lib/use-recent-trips';
 import { useToday } from '@/lib/use-today';
-import { IslandMap, type MapMark } from './island-map';
+import { shapeForRoute } from '@/lib/route-shapes';
 import { LegRow } from './leg-row';
 import { PlaceCombobox } from './place-combobox';
 import { StickerPicker } from './sticker-picker';
-import { TaxiBand } from './taxi-band';
+import { StreetMap, type MapLine, type MapPoint } from './street-map';
+import { TaxiFeature } from './taxi-feature';
 
 const POPULAR: readonly (readonly [string, string])[] = [
   ["St. George's", 'Grand Anse'],
@@ -52,7 +47,9 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
   const [fromText, setFromText] = useState(params.get('from') ?? '');
   const [toText, setToText] = useState(params.get('to') ?? '');
   const [mode, setMode] = useState<DayMode>('today');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [loadedLine, setLoadedLine] = useState<{ routeId: string; line: MapLine | null } | null>(
+    null,
+  );
   const { trips, remember } = useRecentTrips();
   const resultsRef = useRef<HTMLDivElement>(null);
   const picked = useRef(false);
@@ -102,50 +99,42 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
     };
   }, [leadColour]);
 
-  // Pins for the terminals the first result uses: where to get on, where to get off, where to change.
-  const marks = useMemo<MapMark[]>(() => {
-    if (journey === null) return [];
-    const legs: Leg[] = journey.direct[0]
-      ? [journey.direct[0]]
-      : journey.transfers[0]
-        ? [journey.transfers[0].first, journey.transfers[0].second]
-        : [];
-    const hub = journey.transfers[0]?.hub;
-    const out: MapMark[] = [];
-    for (const leg of legs) {
-      const t = terminals.find((x) => x.terminal.name === leg.terminalName);
-      if (t === undefined || out.some((m) => m.terminalId === t.terminal.id)) continue;
-      const town = terminalPlaceName(t.terminal);
-      const role =
-        hub !== undefined && samePlace(hub, town)
-          ? 'Change here'
-          : from !== null && samePlace(from, town)
-            ? 'You get on'
-            : to !== null && samePlace(to, town)
-              ? 'You get off'
-              : undefined;
-      out.push({ terminalId: t.terminal.id, colour: leg.zone.colourHex, role });
-    }
-    // The ends of the trip may be terminal towns even when the bus's own terminal is the other end.
-    const colour = (journey.direct[0] ?? journey.transfers[0]?.first)?.zone.colourHex;
-    for (const t of terminals) {
-      if (colour === undefined || out.some((m) => m.terminalId === t.terminal.id)) continue;
-      const town = terminalPlaceName(t.terminal);
-      if (from !== null && samePlace(from, town))
-        out.push({ terminalId: t.terminal.id, colour, role: 'You get on' });
-      else if (to !== null && samePlace(to, town))
-        out.push({ terminalId: t.terminal.id, colour, role: 'You get off' });
-    }
-    return out;
-  }, [journey, terminals, from, to]);
+  // The road the first bus follows, when the OpenStreetMap import has supplied it.
+  const leadRouteId = lead?.route.id;
+  useEffect(() => {
+    if (leadRouteId === undefined || leadColour === undefined) return;
+    let live = true;
+    void shapeForRoute(leadRouteId, leadColour).then((line) => {
+      if (live) setLoadedLine({ routeId: leadRouteId, line });
+    });
+    return () => {
+      live = false;
+    };
+  }, [leadRouteId, leadColour]);
+  const line = loadedLine?.routeId === leadRouteId ? (loadedLine?.line ?? null) : null;
+
+  const fromPoint = useMemo<MapPoint | null>(() => {
+    const at = from === null ? null : positionOfPlace(network, from);
+    return from === null || at === null ? null : { name: from, position: at };
+  }, [network, from]);
+  const toPoint = useMemo<MapPoint | null>(() => {
+    const at = to === null ? null : positionOfPlace(network, to);
+    return to === null || at === null ? null : { name: to, position: at };
+  }, [network, to]);
+  const unlocated = [
+    ...(from !== null && fromPoint === null ? [from] : []),
+    ...(to !== null && toPoint === null ? [to] : []),
+  ];
+  const straightKm =
+    fromPoint !== null && toPoint !== null && !samePlaces
+      ? distanceMeters(fromPoint.position, toPoint.position) / 1000
+      : null;
 
   const setTrip = (a: string, b: string): void => {
     picked.current = true;
     setFromText(a);
     setToText(b);
   };
-
-  const idle = journey === null && !samePlaces;
 
   return (
     <>
@@ -174,30 +163,6 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
               placeholder="Anywhere"
               invalid={fromText.trim() !== '' && from === null}
             />
-            <fieldset>
-              <legend className="mb-2 text-sm font-semibold text-muted">Fares for</legend>
-              <div className="inline-grid grid-cols-3 rounded-full bg-land p-1">
-                {DAYS.map((day) => (
-                  <label
-                    key={day.mode}
-                    className="grid min-h-11 cursor-pointer place-items-center rounded-full px-5 font-semibold text-muted has-[:checked]:bg-ink has-[:checked]:text-salt has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
-                  >
-                    <input
-                      type="radio"
-                      name="day"
-                      value={day.mode}
-                      checked={mode === day.mode}
-                      onChange={() => {
-                        setMode(day.mode);
-                      }}
-                      className="sr-only"
-                    />
-                    {day.label}
-                  </label>
-                ))}
-              </div>
-              <p className="mt-2 text-sm text-muted">Sunday and holiday fares are EC$1 more.</p>
-            </fieldset>
             {from !== null && to !== null ? (
               <p>
                 <button
@@ -213,39 +178,29 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
             ) : null}
           </div>
 
-          <div className={`mx-auto w-full max-w-sm lg:max-w-none ${idle ? '' : 'hidden lg:block'}`}>
-            <IslandMap
-              terminals={terminals}
-              marks={marks}
-              selected={selected}
-              onSelect={setSelected}
-            />
-          </div>
+          <StreetMap
+            from={fromPoint}
+            to={toPoint}
+            terminals={terminals}
+            line={line}
+            unlocated={unlocated}
+          />
         </div>
       </section>
 
-      <div aria-live="polite" ref={resultsRef} className="scroll-mt-2">
-        {samePlaces ? (
-          <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
-            Choose two different places.
-          </p>
-        ) : journey === null ? (
-          <Idle onPick={setTrip} zones={zoneList} recent={trips} />
-        ) : (
-          <Results
-            journey={journey}
-            from={from}
-            to={to ?? ''}
-            map={
-              <IslandMap
-                terminals={terminals}
-                marks={marks}
-                selected={selected}
-                onSelect={setSelected}
-              />
-            }
-          />
-        )}
+      <div ref={resultsRef} className="scroll-mt-2">
+        <TaxiFeature from={from} to={to} straightKm={straightKm} />
+        <div aria-live="polite">
+          {samePlaces ? (
+            <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
+              Choose two different places.
+            </p>
+          ) : journey === null ? (
+            <Idle onPick={setTrip} zones={zoneList} recent={trips} />
+          ) : (
+            <BusResults journey={journey} from={from} to={to ?? ''} mode={mode} onMode={setMode} />
+          )}
+        </div>
       </div>
     </>
   );
@@ -306,31 +261,36 @@ function Idle({
         />
       ) : null}
       <TripList title="Common trips" id="popular" items={POPULAR} onPick={onPick} />
-      <section aria-labelledby="wall" className="mx-auto w-full max-w-6xl px-5 pb-12">
-        <h2 id="wall" className="mb-1 text-lg font-semibold">
-          Know the sticker on your bus?
+      <section aria-labelledby="bus-info" className="mx-auto w-full max-w-6xl px-5 pb-12">
+        <h2 id="bus-info" className="text-lg font-semibold">
+          Taking the bus?
         </h2>
+        <p className="mb-4 max-w-[56ch] text-muted">
+          Zone buses leave when full, so there are no times. Each has a coloured sticker at the top
+          left of its windscreen. Choose yours to see where it goes.
+        </p>
         <StickerPicker zones={zones} />
       </section>
     </>
   );
 }
 
-function Results({
+/** Bus information for the search: which buses go there, the sticker to look for, the fare. */
+function BusResults({
   journey,
   from,
   to,
-  map,
+  mode,
+  onMode,
 }: {
   journey: NonNullable<ReturnType<typeof planJourney>>;
   from: string | null;
   to: string;
-  map: ReactNode;
+  mode: DayMode;
+  onMode: (mode: DayMode) => void;
 }) {
   const { direct, transfers } = journey;
-  const [tab, setTab] = useState<'bus' | 'taxi'>('bus');
   const estimate = (direct[0] ?? transfers[0]?.first)?.fare.isEstimate === true;
-  const busCount = direct.length > 0 ? direct.length : transfers.length;
   const heading =
     direct.length > 0
       ? `${String(direct.length)} ${direct.length === 1 ? 'bus goes' : 'buses go'} ${from === null ? 'to' : `from ${from} to`} ${to}`
@@ -339,119 +299,81 @@ function Results({
         : `No bus route links ${from ?? 'here'} and ${to}`;
 
   return (
-    <>
-      <ResultTabs
-        tab={tab}
-        onTab={setTab}
-        busLabel={busCount > 0 ? `Bus (${String(busCount)})` : 'Bus'}
-      />
-      {tab === 'taxi' ? (
-        <div id="panel-taxi" role="tabpanel" aria-labelledby="tab-taxi">
-          <TaxiBand />
+    <section aria-labelledby="bus-heading">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 pb-4">
+        <div>
+          <h2 id="bus-heading" className="text-lg font-semibold">
+            Or take the bus
+          </h2>
+          <p className="text-muted">{heading}. Buses leave when full, so there are no times.</p>
         </div>
-      ) : (
-        <div id="panel-bus" role="tabpanel" aria-labelledby="tab-bus">
-          <div className="mx-auto max-w-6xl px-5 pt-6 pb-5">
-            <h2 className="display text-2xl sm:text-3xl">{heading}</h2>
+        <fieldset>
+          <legend className="sr-only">Bus fares for</legend>
+          <div className="inline-grid grid-cols-3 rounded-full bg-land p-1">
+            {DAYS.map((day) => (
+              <label
+                key={day.mode}
+                className="grid min-h-11 cursor-pointer place-items-center rounded-full px-4 text-sm font-semibold text-muted has-[:checked]:bg-ink has-[:checked]:text-salt has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+              >
+                <input
+                  type="radio"
+                  name="day"
+                  value={day.mode}
+                  checked={mode === day.mode}
+                  onChange={() => {
+                    onMode(day.mode);
+                  }}
+                  className="sr-only"
+                />
+                {day.label}
+              </label>
+            ))}
           </div>
-
-          {direct.length > 0 ? (
-            <ol className="border-b border-line">
-              {direct.map((leg, i) => (
-                <li key={leg.route.id}>
-                  <LegRow leg={leg} delay={i * 90} />
-                </li>
-              ))}
-            </ol>
-          ) : transfers.length > 0 ? (
-            <ol className="grid grid-cols-[minmax(0,1fr)] gap-8">
-              {transfers.map((t, i) => (
-                <li key={t.hub} className="border-b border-line">
-                  <p className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-6 px-5 pb-3">
-                    <span className="text-lg font-semibold">Change at {t.hub} Bus Terminal</span>
-                    <span className="text-muted">
-                      Both buses together:{' '}
-                      <span className="font-semibold text-ink">{format(t.total)}</span>
-                    </span>
-                  </p>
-                  <LegRow leg={t.first} delay={i * 100} />
-                  <LegRow leg={t.second} delay={i * 100 + 90} />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mx-auto max-w-6xl px-5 pb-8 text-lg">
-              Not even with a change at St. George’s, Grenville or Sauteurs. Try the Taxi tab, or a
-              nearby town.
-            </p>
-          )}
-
-          <section aria-label="Map" className="mx-auto max-w-sm px-5 pt-2 pb-6 lg:hidden">
-            {map}
-          </section>
-
-          <ShareTrip heading={heading} />
-          <div className="mx-auto grid max-w-6xl gap-1 px-5 pb-10 text-muted">
-            <p>
-              How to ride: flag the bus at the roadside, tell the driver where you are getting off,
-              and pay in cash on board.
-            </p>
-            {estimate ? (
-              <p>
-                These are the fares from 1 January 2027. Until then you may pay up to EC$1.00 less.
-              </p>
-            ) : null}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Bus and Taxi as two plain tabs. Arrow keys move between them, as on any tab bar. */
-function ResultTabs({
-  tab,
-  onTab,
-  busLabel,
-}: {
-  tab: 'bus' | 'taxi';
-  onTab: (tab: 'bus' | 'taxi') => void;
-  busLabel: string;
-}) {
-  const tabs = [
-    { id: 'bus', label: busLabel },
-    { id: 'taxi', label: 'Taxi' },
-  ] as const;
-  return (
-    <div className="mx-auto max-w-6xl border-b border-line px-5">
-      <div role="tablist" aria-label="Ways to travel" className="flex gap-6">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            id={`tab-${t.id}`}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => {
-              onTab(t.id);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-                event.preventDefault();
-                const next = t.id === 'bus' ? 'taxi' : 'bus';
-                onTab(next);
-                document.getElementById(`tab-${next}`)?.focus();
-              }
-            }}
-            className={`-mb-px min-h-12 border-b-2 text-lg font-semibold ${tab === t.id ? 'border-ink' : 'border-transparent text-muted hover:text-ink'}`}
-          >
-            {t.label}
-          </button>
-        ))}
+        </fieldset>
       </div>
-    </div>
+
+      {direct.length > 0 ? (
+        <ol className="border-b border-line">
+          {direct.map((leg, i) => (
+            <li key={leg.route.id}>
+              <LegRow leg={leg} delay={i * 90} />
+            </li>
+          ))}
+        </ol>
+      ) : transfers.length > 0 ? (
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-8">
+          {transfers.map((t, i) => (
+            <li key={t.hub} className="border-b border-line">
+              <p className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-6 px-5 pb-3">
+                <span className="text-lg font-semibold">Change at {t.hub} Bus Terminal</span>
+                <span className="text-muted">
+                  Both buses together:{' '}
+                  <span className="font-semibold text-ink">{format(t.total)}</span>
+                </span>
+              </p>
+              <LegRow leg={t.first} delay={i * 100} />
+              <LegRow leg={t.second} delay={i * 100 + 90} />
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mx-auto max-w-6xl px-5 pb-8 text-lg">
+          Not even with a change at St. George’s, Grenville or Sauteurs. Try a taxi, or a nearby
+          town.
+        </p>
+      )}
+
+      <ShareTrip heading={heading} />
+      <div className="mx-auto grid max-w-6xl gap-1 px-5 pb-10 text-muted">
+        <p>
+          How to ride the bus: flag it at the roadside, tell the driver where you are getting off,
+          and pay in cash on board.
+        </p>
+        {estimate ? (
+          <p>These are the fares from 1 January 2027. Until then you may pay up to EC$1.00 less.</p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

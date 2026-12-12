@@ -8,6 +8,10 @@ colour flush at its left edge, like the sticker, and the route code set on it. T
 by the island itself: the real parish outlines, the three terminals, and pins that show where you
 get on, change and get off.
 
+The taxi is the product, so it leads: one ink panel above the bus rows in the same search, with the
+three taxi types and a rider count that shows which fit. Buses are information and sit below as
+plain rows, "Or take the bus". Taxi and bus are one flow, not two tabs.
+
 The page is quiet on purpose: one type family, hairline rules, no cards, no shadows except the
 suggestion list. If something is not a zone colour, it should be calm.
 
@@ -34,19 +38,20 @@ not gap. Sentence case. Body text starts at 17px; inputs are 24px.
 
 ## The map
 
-`apps/web/scripts/build-island-map.ts` turns geoBoundaries ADM1 (CC BY 4.0) into SVG paths with
-Douglas-Peucker simplification. Terminals are placed from their coordinates in the feed. Carriacou
-and Petite Martinique are drawn moved close, and labelled as such. **No route lines are drawn**:
-the feed has no road shapes, so a line would be invented. The only line is a dotted straight line
-between two terminals, labelled with its straight-line distance and a note that the road is longer.
+A Leaflet street map with OpenStreetMap tiles. Pick-up (a ring) and drop-off (a pin) are the
+headline marks. Bus terminals are small quiet markers that open a note. A bus route is drawn in its
+zone colour with an ink outline, only when the OpenStreetMap import has its road shape. A place with
+no known position has no pin, and the page says so. Taxi distance is a straight line and is
+labelled as one. See docs/adr/0009-openstreetmap-map.md for the data pipeline and tile policy.
 
 ## Layout
 
 - Phones and tablets: a tab bar along the bottom (Find a ride, Bus routes, For drivers). Laptops:
   the same tabs along the top.
-- Find a ride: "Where to?", the two place fields, a Today / Sunday / Holiday switch, and the map
-  beside them on wide screens. Results have Bus and Taxi tabs. Idle, the page shows recent trips,
-  common trips and the twelve zone stickers.
+- Find a ride: "Where to?", the two place fields, and the street map beside them on wide screens
+  (below them on a phone). Under that the Taxi panel, then "Or take the bus" with a Today / Sunday /
+  Holiday fare switch. Idle, the page shows recent trips, common trips and the zone stickers.
+- The tabs are Find a ride, Bus info and For drivers.
 - A route is drawn as a stop line in the zone colour with a fine ink outline, so pale colours
   (white, yellow, pink) still show. Down the page on a phone, across it on a wide screen.
 
@@ -65,4 +70,6 @@ moves only in answer to a touch (opening a row, switching a tab). Reduced motion
 
 ## Not done yet
 
-Village-level map pins and route lines (the feed has no coordinates or shapes; an OpenStreetMap import is planned), taxi booking, and the ride screens. A night theme.
+Pins and route lines for every place and bus (waiting on the OpenStreetMap import: run
+`npm run osm:fetch` then `npm run osm:build`), taxi booking and pricing, the ride screens, and a
+night theme.

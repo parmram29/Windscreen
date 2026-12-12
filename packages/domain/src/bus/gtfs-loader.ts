@@ -3,6 +3,7 @@ import { isInServiceArea } from '../geo/geo.ts';
 import { xcd, type Money } from '../money/money.ts';
 import { DomainError } from '../shared/errors.ts';
 import { parseCsv } from './csv.ts';
+import { normalisePlaceName } from './place-names.ts';
 import type {
   BusNetwork,
   BusRoute,
@@ -59,6 +60,12 @@ export function loadBusNetwork(files: GtfsFiles): BusNetwork {
   const zoneOfRoute = indexBy(table('route_networks.txt'), 'route_id', 'network_id');
   const fareOfRoute = indexBy(table('fare_rules.txt'), 'route_id', 'fare_id');
   const placesOfRoute = readPlaces(table('windscreen_route_places.txt'), problems);
+  const placePositions = readPlacePositions(
+    files['windscreen_place_positions.txt'] === undefined
+      ? []
+      : table('windscreen_place_positions.txt'),
+    problems,
+  );
   const shapes = readShapes(files['shapes.txt'] === undefined ? [] : table('shapes.txt'));
 
   const routes: BusRoute[] = [];
@@ -115,6 +122,7 @@ export function loadBusNetwork(files: GtfsFiles): BusNetwork {
     zones: new Map([...zones].map(([id, zone]) => [id, { ...zone, ...colourOfZone.get(id) }])),
     terminals,
     routes,
+    placePositions,
   };
 }
 
@@ -195,6 +203,24 @@ function readPlaces(
   }
   for (const list of byRoute.values()) list.sort((a, b) => a.sequence - b.sequence);
   return byRoute;
+}
+
+/** Optional file written by the OpenStreetMap import: place_name, place_lat, place_lon. */
+function readPlacePositions(
+  rows: readonly Record<string, string>[],
+  problems: string[],
+): Map<string, LatLng> {
+  const positions = new Map<string, LatLng>();
+  for (const row of rows) {
+    const name = row['place_name'] ?? '';
+    const at: LatLng = { lat: Number(row['place_lat']), lng: Number(row['place_lon']) };
+    if (name === '' || !isInServiceArea(at)) {
+      problems.push(`windscreen_place_positions.txt: bad row for "${name}"`);
+      continue;
+    }
+    positions.set(normalisePlaceName(name), at);
+  }
+  return positions;
 }
 
 function readShapes(rows: readonly Record<string, string>[]): Map<string, LatLng[]> {

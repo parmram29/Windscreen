@@ -67,19 +67,19 @@ system is written up in [apps/web/DESIGN.md](apps/web/DESIGN.md) and shown at `/
 These are deliberately left unset in code. Nothing is invented; unset values make the app say a
 taxi tier is "not priced yet" instead of showing a made-up number.
 
-| Decision                                                             | Where it goes                                                  |
-| -------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Taxi base fare, per km, per minute, minimum and hourly rate per tier | domain `UNSET_PRICING`; a pricing file is planned with the API |
-| Pet fee                                                              | same file                                                      |
-| Driver service fee (amount and period)                               | domain `DriverServiceFee`                                      |
-| Payment provider                                                     | not started                                                    |
-| Google Maps Platform key, quotas and budget alerts                   | planned with the API                                           |
-| Identity provider for sign-in                                        | planned with the API                                           |
-| Tier policy (vehicle age, seats)                                     | `PROPOSED_TIER_POLICY` in the domain package                   |
-| Booking policy (lead time, pet limit)                                | `DEFAULT_BOOKING_POLICY` in the domain package                 |
-| Public-holiday calendar                                              | rider ticks "Public holiday" by hand until a calendar is added |
-| Road shapes for each bus route                                       | `data/gtfs/shapes.txt` (import from OpenStreetMap)             |
-| Zone 12 sticker colour, route 3 terminus, student fares              | `data/gtfs/SOURCES.md`                                         |
+| Decision                                                                    | Where it goes                                                  |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Taxi base fare, per km, per minute, minimum and hourly rate per tier        | domain `UNSET_PRICING`; a pricing file is planned with the API |
+| Pet fee                                                                     | same file                                                      |
+| Driver service fee (amount and period)                                      | domain `DriverServiceFee`                                      |
+| Payment provider                                                            | not started                                                    |
+| Street tile server for production (the public OSM server is light-use only) | `NEXT_PUBLIC_TILE_URL`, see docs/adr/0009                      |
+| Identity provider for sign-in                                               | planned with the API                                           |
+| Tier policy (vehicle age, seats)                                            | `PROPOSED_TIER_POLICY` in the domain package                   |
+| Booking policy (lead time, pet limit)                                       | `DEFAULT_BOOKING_POLICY` in the domain package                 |
+| Public-holiday calendar                                                     | rider ticks "Public holiday" by hand until a calendar is added |
+| Road shapes and place positions                                             | `npm run osm:fetch` then `npm run osm:build` (ADR 0009)        |
+| Zone 12 sticker colour, route 3 terminus, student fares                     | `data/gtfs/SOURCES.md`                                         |
 
 ## Contributing and security
 

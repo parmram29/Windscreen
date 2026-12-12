@@ -9,6 +9,9 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 
+# Raw OpenStreetMap download (large, re-fetched with npm run osm:fetch)
+data/osm/raw/
+
 # Tests
 coverage/
 

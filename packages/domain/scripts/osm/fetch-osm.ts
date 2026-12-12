@@ -1,0 +1,28 @@
+/**
+ * Downloads the places and roads of Grenada, Carriacou and Petite Martinique from OpenStreetMap
+ * (through the Overpass API) into data/osm/raw. Run rarely: roads change slowly and the Overpass
+ * service is shared. Then run build-osm-data.ts to turn them into route shapes.
+ *
+ * Usage: node scripts/osm/fetch-osm.ts [outDir]   (set OVERPASS_URL to use another server)
+ * Data is © OpenStreetMap contributors, ODbL. See data/gtfs/SOURCES.md.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { GRENADA_BBOX } from './osm-types.ts';
+import { DEFAULT_ENDPOINT, placesQuery, roadsQuery, runOverpass } from './overpass.ts';
+
+const out = resolve(process.argv[2] ?? '../../data/osm/raw');
+const endpoint = process.env['OVERPASS_URL'] ?? DEFAULT_ENDPOINT;
+mkdirSync(out, { recursive: true });
+
+const places = await runOverpass(placesQuery(GRENADA_BBOX), endpoint);
+writeFileSync(resolve(out, 'places.json'), JSON.stringify(places));
+console.log(`places: ${String(places.elements.length)}`);
+
+const roads = await runOverpass(roadsQuery(GRENADA_BBOX), endpoint);
+writeFileSync(resolve(out, 'roads.json'), JSON.stringify(roads));
+console.log(`roads: ${String(roads.elements.length)} ways`);
+writeFileSync(
+  resolve(out, 'fetched.json'),
+  JSON.stringify({ fetchedAt: new Date().toISOString(), endpoint }),
+);

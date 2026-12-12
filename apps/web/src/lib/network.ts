@@ -19,7 +19,8 @@ export function gtfsFiles(): GtfsFiles {
       path.join(/* turbopackIgnore: true */ process.cwd(), '../../data/gtfs');
     const files: Record<string, string> = {};
     for (const name of readdirSync(dir)) {
-      if (name.endsWith('.txt'))
+      // Road shapes are large and only the map needs them; the app fetches them separately.
+      if (name.endsWith('.txt') && name !== 'shapes.txt')
         files[name] = readFileSync(path.join(/* turbopackIgnore: true */ dir, name), 'utf8');
     }
     cachedFiles = files;

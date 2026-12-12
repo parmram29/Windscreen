@@ -6,24 +6,12 @@ import {
   type BusZone,
   type Terminal,
 } from '@windscreen/domain';
-import { ISLAND_BOUNDS, ISLAND_COS, ISLAND_SCALE } from './island-map.generated';
 
 export interface TerminalSummary {
   readonly terminal: Terminal;
   /** Zones with at least one route that starts or ends here, in feed order. */
   readonly zones: readonly BusZone[];
   readonly routeCount: number;
-  /** Position on the island map. */
-  readonly x: number;
-  readonly y: number;
-}
-
-/** Where a latitude and longitude fall on the island map. */
-export function toMap(lat: number, lng: number): { x: number; y: number } {
-  return {
-    x: (lng - ISLAND_BOUNDS.minLng) * ISLAND_COS * ISLAND_SCALE,
-    y: (ISLAND_BOUNDS.maxLat - lat) * ISLAND_SCALE,
-  };
 }
 
 /**
@@ -42,7 +30,6 @@ export function summariseTerminals(network: BusNetwork): TerminalSummary[] {
       terminal,
       zones,
       routeCount: routes.length,
-      ...toMap(terminal.position.lat, terminal.position.lng),
     };
   });
 }

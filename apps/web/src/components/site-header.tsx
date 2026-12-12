@@ -7,7 +7,7 @@ import { BusIcon, SearchIcon, WheelIcon } from './nav-icons';
 
 const TABS = [
   { href: '/', label: 'Find a ride', Icon: SearchIcon },
-  { href: '/zones', label: 'Bus routes', Icon: BusIcon },
+  { href: '/zones', label: 'Bus info', Icon: BusIcon },
   { href: '/drivers', label: 'For drivers', Icon: WheelIcon },
 ] as const;
 

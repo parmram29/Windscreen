@@ -13,6 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "gtfs:validate": "node scripts/validate-gtfs.ts ../../data/gtfs"
+    "gtfs:validate": "node scripts/validate-gtfs.ts ../../data/gtfs",
+    "osm:fetch": "node scripts/osm/fetch-osm.ts",
+    "osm:build": "node scripts/osm/build-osm-data.ts"
   }
 }

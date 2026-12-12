@@ -51,7 +51,16 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
               Windscreen has no live bus tracking, so it never shows arrival times.
             </p>
             <p>Taxi drivers keep the whole fare. Windscreen’s commission is EC$0.00.</p>
-            <p>Map: parish boundaries from geoBoundaries (CC BY 4.0).</p>
+            <p>
+              Map and road data ©{' '}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                className="underline underline-offset-4"
+              >
+                OpenStreetMap contributors
+              </a>
+              .
+            </p>
           </div>
         </footer>
       </body>

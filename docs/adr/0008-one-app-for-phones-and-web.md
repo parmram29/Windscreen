@@ -13,7 +13,7 @@ later. A public website is not needed yet.
 - Build one responsive web app (`apps/web`) and ship it as an installable PWA now: web manifest,
   PNG and maskable icons, iOS home-screen metadata, safe-area padding for notches and home bars,
   and a small offline worker so the bus network still works with no signal.
-- Navigation is the same three places everywhere: Find a ride, Bus routes, For drivers. On phones
+- Navigation is the same three places everywhere: Find a ride, Bus info, For drivers. On phones
   and tablets they are tabs along the bottom, as in a native app. From laptop width they move to
   the top.
 - Store apps later wrap this app instead of rewriting it: a Trusted Web Activity (Bubblewrap) on

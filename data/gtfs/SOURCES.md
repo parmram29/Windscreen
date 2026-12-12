@@ -21,13 +21,13 @@ This folder is Grenada's public bus network in [GTFS Schedule](https://gtfs.org/
 3. **Which zones leave which terminal:** National Bus Association map posted on its Instagram account (`national_bus_association`): zones 1 to 8 leave St. George's, zones 2, 6 and 9 leave Grenville, zones 5 and 9 leave Sauteurs. The same post says every bus carries its zone colour on a sticker at the top left of the windscreen.
 4. **Terminal location and hours:** Grenada Ports Authority, [Public transportation](https://www.grenadaports.com/index.php/port-services/public-transportation): the St. George's terminal is on Melville Street and buses run regularly on weekdays from 7:00 am to 7:00 pm.
 5. **Terminal coordinates:** town centres from the English Wikipedia articles for St. George's, Grenville and Sauteurs.
-6. **Map outlines:** geoBoundaries gbOpen, Grenada ADM1 (parishes), [geoboundaries.org](https://www.geoboundaries.org), licence CC BY 4.0. Simplified for display by `apps/web/scripts/build-island-map.ts`. Used for the map only; no fares or routes come from it.
+6. **Places, roads and the street map:** © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). Place positions (`windscreen_place_positions.txt`) and road shapes (`shapes.txt`) are derived from it by `packages/domain/scripts/osm`; `data/osm/IMPORT.md` records the download date and what was and was not found. Street tiles are loaded by the app from the tile server set in `NEXT_PUBLIC_TILE_URL`. No fares or route names come from OpenStreetMap.
 
 ## Known gaps and conflicts
 
 Each of these is open until someone confirms it on the ground or from the Commission's own schedule.
 
-- **Route shapes are missing.** Without the road each bus follows, the app matches buses by the places a route names. An import of `shapes.txt` from OpenStreetMap is planned; the script does not exist yet.
+- **Route shapes come from OpenStreetMap, not from the Commission.** The importer draws each route along roads between the places it names. The Commission publishes no shapes, so a line is the likely road, not a surveyed one. Matching still uses place names. Routes that could not be drawn are listed in `data/osm/IMPORT.md`.
 - **Terminal coordinates are town centres**, not the terminals themselves.
 - **No trips or timetables.** Grenada's buses leave when full, not on a timetable, so `trips.txt`, `stop_times.txt` and `calendar.txt` are left out. Strict GTFS validators will report them missing.
 - **Via places are in the order the schedule names them**, which is not always the order the bus passes them.
