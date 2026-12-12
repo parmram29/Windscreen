@@ -178,7 +178,7 @@ export function DriverCheck() {
           {rules.map((rule) => (
             <span
               key={rule.code}
-              className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${rule.state === 'pass' ? 'bg-ink' : rule.state === 'fail' ? 'bg-alert' : 'bg-line'}`}
+              className={`h-1.5 flex-1 rounded-[1px] transition-colors duration-300 ${rule.state === 'pass' ? 'bg-ink' : rule.state === 'fail' ? 'bg-alert' : 'bg-line'}`}
             />
           ))}
         </div>
@@ -203,7 +203,7 @@ export function DriverCheck() {
           ))}
         </ul>
         <div
-          className={`mt-6 px-5 py-6 ${tier === null ? 'rounded-md border border-dashed border-edge text-muted' : 'animate-settle rounded-md bg-ink text-salt'}`}
+          className={`mt-6 px-5 py-6 ${tier === null ? 'rounded-[4px] border border-dashed border-edge text-muted' : 'animate-settle rounded-[4px] bg-ink text-salt'}`}
         >
           {tier === null ? (
             <p className="font-semibold">Pass every rule to see your tier.</p>

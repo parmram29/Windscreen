@@ -211,7 +211,7 @@ export function StreetMap({ from, to, terminals, line, unlocated }: StreetMapPro
         ref={host}
         role="region"
         aria-label="Street map of Grenada. Use the plus and minus keys to zoom and the arrow keys to move."
-        className="h-[16rem] w-full overflow-hidden rounded-lg bg-land sm:h-[24rem] lg:h-[30rem]"
+        className="h-[16rem] w-full overflow-hidden rounded-[4px] bg-land sm:h-[24rem] lg:h-[30rem]"
       />
       <figcaption className="mt-2 grid gap-1 text-sm text-muted">
         {unlocated.length > 0 ? (

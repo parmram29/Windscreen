@@ -145,7 +145,7 @@ export function PlaceCombobox({
           id={`${id}-list`}
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="animate-settle absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-md bg-salt shadow-[0_8px_24px_-6px_rgb(13_37_56/0.25),0_0_0_1px_var(--color-edge)]"
+          className="animate-settle absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-[4px] bg-salt shadow-[0_8px_24px_-6px_rgb(13_37_56/0.25),0_0_0_1px_var(--color-edge)]"
         >
           {suggestions.map((place, index) => (
             <li

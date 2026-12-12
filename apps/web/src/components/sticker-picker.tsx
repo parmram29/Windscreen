@@ -24,7 +24,7 @@ export function StickerPicker({ zones }: { zones: readonly ZoneSummary[] }) {
             onClick={() => {
               setPicked(picked === zone.id ? null : zone.id);
             }}
-            className={`code grid size-14 place-items-center rounded-[4px] text-xl shadow-[0_0_0_1px_var(--color-edge)] transition-transform ${picked === zone.id ? '-translate-y-1 shadow-[0_0_0_2px_var(--color-ink)]' : 'hover:-translate-y-0.5'}`}
+            className={`code grid size-14 place-items-center rounded-[4px] text-xl shadow-[0_0_0_1px_var(--color-edge)] ${picked === zone.id ? 'shadow-[0_0_0_3px_var(--color-ink)]' : ''}`}
             style={{ backgroundColor: zone.colourHex, color: zone.textHex }}
           >
             {zone.id.replace(/^zone-/, '')}

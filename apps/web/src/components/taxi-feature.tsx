@@ -24,7 +24,7 @@ export function TaxiFeature({ from, to, straightKm }: TaxiFeatureProps) {
 
   return (
     <section aria-labelledby="taxi-heading" className="mx-auto w-full max-w-6xl px-5 pb-10">
-      <div className="grid gap-8 rounded-lg bg-ink p-6 text-salt sm:p-8 md:grid-cols-[1fr_1.15fr]">
+      <div className="grid gap-8 rounded-[4px] bg-ink p-6 text-salt sm:p-8 md:grid-cols-[1fr_1.15fr]">
         <div className="grid content-start gap-4">
           <div>
             <h2 id="taxi-heading" className="display text-3xl sm:text-4xl">
@@ -47,7 +47,7 @@ export function TaxiFeature({ from, to, straightKm }: TaxiFeatureProps) {
             <span id="riders-label" className="font-semibold">
               Riders
             </span>
-            <div className="flex items-center rounded-full bg-salt/10">
+            <div className="flex items-center rounded-[4px] bg-salt/10">
               <button
                 type="button"
                 aria-label="One fewer rider"
@@ -55,7 +55,7 @@ export function TaxiFeature({ from, to, straightKm }: TaxiFeatureProps) {
                 onClick={() => {
                   setRiders((n) => Math.max(1, n - 1));
                 }}
-                className="grid size-11 place-items-center rounded-full text-2xl leading-none disabled:opacity-35"
+                className="grid size-11 place-items-center rounded-[4px] text-2xl leading-none disabled:opacity-35"
               >
                 <span aria-hidden>−</span>
               </button>
@@ -69,7 +69,7 @@ export function TaxiFeature({ from, to, straightKm }: TaxiFeatureProps) {
                 onClick={() => {
                   setRiders((n) => Math.min(MAX_RIDERS, n + 1));
                 }}
-                className="grid size-11 place-items-center rounded-full text-2xl leading-none disabled:opacity-35"
+                className="grid size-11 place-items-center rounded-[4px] text-2xl leading-none disabled:opacity-35"
               >
                 <span aria-hidden>+</span>
               </button>

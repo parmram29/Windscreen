@@ -66,7 +66,7 @@ export default function DriversPage() {
 /** A fare broken down the way a rider sees it. The commission line is real, and it is zero. */
 function Ledger() {
   return (
-    <dl className="grid rounded-md bg-land px-5 py-2">
+    <dl className="grid rounded-[4px] bg-land px-5 py-2">
       <Row k="Base fare" v="set by you" />
       <Row k="Per kilometre" v="set by you" />
       <Row k="Per minute" v="set by you" />

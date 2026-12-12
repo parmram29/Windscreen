@@ -22,7 +22,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 text-base font-semibold transition-colors disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center rounded-[4px] px-6 text-base font-semibold transition-colors disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
       {...rest}
     />
   );

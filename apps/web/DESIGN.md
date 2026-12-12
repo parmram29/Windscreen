@@ -55,6 +55,14 @@ labelled as one. See docs/adr/0009-openstreetmap-map.md for the data pipeline an
 - A route is drawn as a stop line in the zone colour with a fine ink outline, so pale colours
   (white, yellow, pink) still show. Down the page on a phone, across it on a wide screen.
 
+## Rules we hold ourselves to
+
+From the "20 fixes for AI-slop websites" checklist the owner shared. Where it applies here: no
+gradients, glows or blobs; one-colour headlines; no badges, emoji or fake reviews; no hype words;
+left-aligned, not centred; not Inter; 4px corners on every control and panel (round only where the
+shape is meaningful: map markers and stop-line nodes); no tiny all-caps labels; no icon boxes; no
+bounce; copy that is specific to Grenada; and one real visual, which is the street map.
+
 ## Motion
 
 One scripted moment: result rows are pulled in from the left when you search, and map pins appear. Everything else

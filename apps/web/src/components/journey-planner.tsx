@@ -309,11 +309,11 @@ function BusResults({
         </div>
         <fieldset>
           <legend className="sr-only">Bus fares for</legend>
-          <div className="inline-grid grid-cols-3 rounded-full bg-land p-1">
+          <div className="inline-grid grid-cols-3 rounded-[4px] bg-land p-1">
             {DAYS.map((day) => (
               <label
                 key={day.mode}
-                className="grid min-h-11 cursor-pointer place-items-center rounded-full px-4 text-sm font-semibold text-muted has-[:checked]:bg-ink has-[:checked]:text-salt has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+                className="grid min-h-11 cursor-pointer place-items-center rounded-[3px] px-4 text-sm font-semibold text-muted has-[:checked]:bg-ink has-[:checked]:text-salt has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
               >
                 <input
                   type="radio"
@@ -399,7 +399,7 @@ function ShareTrip({ heading }: { heading: string }) {
         onClick={() => {
           void share();
         }}
-        className="min-h-11 rounded-full border border-ink px-5 font-semibold hover:bg-ink hover:text-salt"
+        className="min-h-11 rounded-[4px] border border-ink px-5 font-semibold hover:bg-ink hover:text-salt"
       >
         Share this trip
       </button>
