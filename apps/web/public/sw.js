@@ -3,9 +3,9 @@
  * opened the app it keeps working with no signal: pages and assets are served from the cache and
  * refreshed in the background. Bump VERSION to drop everything older.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `windscreen-${VERSION}`;
-const SHELL = ['/', '/zones', '/drivers', '/icon.svg', '/icon-192.png'];
+const SHELL = ['/', '/bus', '/bus/routes', '/drivers', '/icon.svg', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

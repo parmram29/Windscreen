@@ -11,6 +11,8 @@ interface TaxiFeatureProps {
   readonly to: string | null;
   /** Straight-line distance between the two places in km, when both are on the map. */
   readonly straightKm: number | null;
+  /** The Bus tab with the same trip filled in. */
+  readonly busHref: string;
 }
 
 /**
@@ -18,7 +20,7 @@ interface TaxiFeatureProps {
  * between them in one place. Nothing here is priced: the rates are not set, so the card says so
  * and shows only what is true now (the three taxi types and how many each seats).
  */
-export function TaxiFeature({ from, to, straightKm }: TaxiFeatureProps) {
+export function TaxiFeature({ from, to, straightKm, busHref }: TaxiFeatureProps) {
   const [riders, setRiders] = useState(1);
   const trip = to === null ? null : from === null ? `to ${to}` : `from ${from} to ${to}`;
 
@@ -109,6 +111,12 @@ export function TaxiFeature({ from, to, straightKm }: TaxiFeatureProps) {
           })}
         </ul>
       </div>
+      <p className="mt-4 text-muted">
+        Taking the bus instead?{' '}
+        <Link href={busHref} className="font-semibold text-ink underline underline-offset-4">
+          See the buses for this trip
+        </Link>
+      </p>
     </section>
   );
 }

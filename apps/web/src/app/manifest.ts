@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
     ],
     shortcuts: [
-      { name: 'Bus routes and fares', url: '/zones' },
+      { name: 'Bus routes and fares', url: '/bus/routes' },
       { name: 'For drivers', url: '/drivers' },
     ],
   };

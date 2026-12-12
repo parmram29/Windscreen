@@ -8,6 +8,7 @@ import {
   samePlace,
   type GtfsFiles,
 } from '@windscreen/domain';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fareDayFor, placeInfos, planJourney, resolvePlace, type DayMode } from '@/lib/journey';
@@ -36,7 +37,12 @@ const DAYS: readonly { mode: DayMode; label: string }[] = [
   { mode: 'holiday', label: 'Holiday' },
 ];
 
-export function JourneyPlanner({ files }: { files: GtfsFiles }) {
+/**
+ * One search form for two tabs. The Taxi tab (home) is about getting a taxi; the Bus tab is about
+ * which bus to take. They share the form and the map, and each links to the other for the same trip.
+ */
+export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi' | 'bus' }) {
+  const basePath = kind === 'taxi' ? '/' : '/bus';
   const network = useMemo(() => loadBusNetwork(files), [files]);
   const places = useMemo(() => placeInfos(network), [network]);
   const zoneList = useMemo(() => summariseZones(network), [network]);
@@ -64,18 +70,21 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
     if (from !== null) next.set('from', from);
     if (to !== null) next.set('to', to);
     const query = next.toString();
-    window.history.replaceState(null, '', query === '' ? '/' : `/?${query}`);
-  }, [from, to]);
+    window.history.replaceState(null, '', query === '' ? basePath : `${basePath}?${query}`);
+  }, [from, to, basePath]);
 
   const journey = useMemo(
     () =>
-      to === null || samePlaces || today === ''
+      kind === 'taxi' || to === null || samePlaces || today === ''
         ? null
         : planJourney(network, from, to, fareDayFor(mode, today)),
-    [network, from, to, samePlaces, mode, today],
+    [network, kind, from, to, samePlaces, mode, today],
   );
 
-  const found = journey !== null && (journey.direct.length > 0 || journey.transfers.length > 0);
+  const found =
+    kind === 'taxi'
+      ? to !== null && !samePlaces
+      : journey !== null && (journey.direct.length > 0 || journey.transfers.length > 0);
   useEffect(() => {
     if (!found || to === null) return;
     remember({ from, to });
@@ -142,7 +151,7 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
         <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start">
           <div className="grid content-start gap-6">
             <h1 id="ask" className="display text-4xl sm:text-5xl">
-              Where to?
+              {kind === 'taxi' ? 'Where to?' : 'Which bus?'}
             </h1>
             <PlaceCombobox
               label="Going to"
@@ -181,7 +190,7 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
           <StreetMap
             from={fromPoint}
             to={toPoint}
-            terminals={terminals}
+            terminals={kind === 'bus' ? terminals : []}
             line={line}
             unlocated={unlocated}
           />
@@ -189,21 +198,57 @@ export function JourneyPlanner({ files }: { files: GtfsFiles }) {
       </section>
 
       <div ref={resultsRef} className="scroll-mt-2">
-        <TaxiFeature from={from} to={to} straightKm={straightKm} />
-        <div aria-live="polite">
-          {samePlaces ? (
-            <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
-              Choose two different places.
-            </p>
-          ) : journey === null ? (
-            <Idle onPick={setTrip} zones={zoneList} recent={trips} />
-          ) : (
-            <BusResults journey={journey} from={from} to={to ?? ''} mode={mode} onMode={setMode} />
-          )}
-        </div>
+        {kind === 'taxi' ? (
+          <>
+            <TaxiFeature
+              from={from}
+              to={to}
+              straightKm={straightKm}
+              busHref={tripHref('/bus', from, to)}
+            />
+            {samePlaces ? (
+              <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
+                Choose two different places.
+              </p>
+            ) : (
+              <TripLists onPick={setTrip} recent={trips} />
+            )}
+          </>
+        ) : (
+          <div aria-live="polite">
+            {samePlaces ? (
+              <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
+                Choose two different places.
+              </p>
+            ) : journey === null ? (
+              <>
+                <TripLists onPick={setTrip} recent={trips} />
+                <BusIdle zones={zoneList} />
+              </>
+            ) : (
+              <BusResults
+                journey={journey}
+                from={from}
+                to={to ?? ''}
+                mode={mode}
+                onMode={setMode}
+                taxiHref={tripHref('/', from, to)}
+              />
+            )}
+          </div>
+        )}
       </div>
     </>
   );
+}
+
+/** A link to the other tab carrying the same trip. */
+function tripHref(path: string, from: string | null, to: string | null): string {
+  const query = new URLSearchParams();
+  if (from !== null) query.set('from', from);
+  if (to !== null) query.set('to', to);
+  const text = query.toString();
+  return text === '' ? path : `${path}?${text}`;
 }
 
 function TripList({
@@ -241,13 +286,11 @@ function TripList({
   );
 }
 
-function Idle({
+function TripLists({
   onPick,
-  zones,
   recent,
 }: {
   onPick: (a: string, b: string) => void;
-  zones: ReturnType<typeof summariseZones>;
   recent: readonly Trip[];
 }) {
   return (
@@ -261,17 +304,27 @@ function Idle({
         />
       ) : null}
       <TripList title="Common trips" id="popular" items={POPULAR} onPick={onPick} />
-      <section aria-labelledby="bus-info" className="mx-auto w-full max-w-6xl px-5 pb-12">
-        <h2 id="bus-info" className="text-lg font-semibold">
-          Taking the bus?
-        </h2>
-        <p className="mb-4 max-w-[56ch] text-muted">
-          Zone buses leave when full, so there are no times. Each has a coloured sticker at the top
-          left of its windscreen. Choose yours to see where it goes.
-        </p>
-        <StickerPicker zones={zones} />
-      </section>
     </>
+  );
+}
+
+function BusIdle({ zones }: { zones: ReturnType<typeof summariseZones> }) {
+  return (
+    <section aria-labelledby="bus-info" className="mx-auto w-full max-w-6xl px-5 pb-12">
+      <h2 id="bus-info" className="text-lg font-semibold">
+        Know the sticker on your bus?
+      </h2>
+      <p className="mb-4 max-w-[56ch] text-muted">
+        Zone buses leave when full, so there are no times. Each has a coloured sticker at the top
+        left of its windscreen. Choose yours to see where it goes.
+      </p>
+      <StickerPicker zones={zones} />
+      <p className="mt-6">
+        <Link href="/bus/routes" className="font-semibold underline underline-offset-4">
+          See every bus route and fare
+        </Link>
+      </p>
+    </section>
   );
 }
 
@@ -282,12 +335,14 @@ function BusResults({
   to,
   mode,
   onMode,
+  taxiHref,
 }: {
   journey: NonNullable<ReturnType<typeof planJourney>>;
   from: string | null;
   to: string;
   mode: DayMode;
   onMode: (mode: DayMode) => void;
+  taxiHref: string;
 }) {
   const { direct, transfers } = journey;
   const estimate = (direct[0] ?? transfers[0]?.first)?.fare.isEstimate === true;
@@ -303,9 +358,14 @@ function BusResults({
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 pb-4">
         <div>
           <h2 id="bus-heading" className="text-lg font-semibold">
-            Or take the bus
+            {heading}
           </h2>
-          <p className="text-muted">{heading}. Buses leave when full, so there are no times.</p>
+          <p className="text-muted">
+            Buses leave when full, so there are no times.{' '}
+            <Link href={taxiHref} className="font-semibold text-ink underline underline-offset-4">
+              Want a taxi for this trip?
+            </Link>
+          </p>
         </div>
         <fieldset>
           <legend className="sr-only">Bus fares for</legend>

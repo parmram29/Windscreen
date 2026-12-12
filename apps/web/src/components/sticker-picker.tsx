@@ -46,7 +46,7 @@ export function StickerPicker({ zones }: { zones: readonly ZoneSummary[] }) {
             <p className="text-muted">
               {String(current.routes.length)} {current.routes.length === 1 ? 'route' : 'routes'}.{' '}
               <Link
-                href={`/zones?zone=${current.zone.id}`}
+                href={`/bus/routes?zone=${current.zone.id}`}
                 className="font-semibold text-ink underline underline-offset-4"
               >
                 See the routes and fares

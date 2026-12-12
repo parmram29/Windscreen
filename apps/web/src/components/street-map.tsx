@@ -252,8 +252,8 @@ function terminalNote(t: TerminalSummary): HTMLElement {
   const detail = document.createElement('p');
   detail.textContent = `Buses in ${String(t.zones.length)} zones leave here. ${String(t.routeCount)} routes.`;
   const link = document.createElement('a');
-  link.href = '/zones';
-  link.textContent = 'See bus info';
+  link.href = '/bus/routes';
+  link.textContent = 'See bus routes';
   root.append(detail, link);
   return root;
 }

@@ -137,7 +137,7 @@ export function ZonesExplorer({ files }: { files: GtfsFiles }) {
                               <StopLine stops={leg.stops} zone={zone} />
                               <p className="mt-3">
                                 <Link
-                                  href={`/?${new URLSearchParams({ from: origin, to: destination }).toString()}`}
+                                  href={`/bus?${new URLSearchParams({ from: origin, to: destination }).toString()}`}
                                   className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
                                 >
                                   Plan a trip from {origin} to {destination}

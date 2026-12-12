@@ -46,12 +46,15 @@ labelled as one. See docs/adr/0009-openstreetmap-map.md for the data pipeline an
 
 ## Layout
 
-- Phones and tablets: a tab bar along the bottom (Find a ride, Bus routes, For drivers). Laptops:
-  the same tabs along the top.
-- Find a ride: "Where to?", the two place fields, and the street map beside them on wide screens
-  (below them on a phone). Under that the Taxi panel, then "Or take the bus" with a Today / Sunday /
-  Holiday fare switch. Idle, the page shows recent trips, common trips and the zone stickers.
-- The tabs are Find a ride, Bus info and For drivers.
+- Phones and tablets: a tab bar along the bottom (Taxi, Bus, For drivers). Laptops: the same tabs
+  along the top.
+- Taxi (home, `/`): "Where to?", the two place fields, and the street map beside them on wide
+  screens (below them on a phone), then the Taxi panel, then recent and common trips. No bus
+  results and no bus terminals on this tab. One quiet link says "Taking the bus instead?" and
+  carries the same trip to the Bus tab.
+- Bus (`/bus`): "Which bus?", the same fields and map, now with the bus line and terminal markers,
+  a Today / Sunday / Holiday fare switch, results and the zone stickers. A link offers a taxi for
+  the same trip. `/bus/routes` lists every route and fare.
 - A route is drawn as a stop line in the zone colour with a fine ink outline, so pale colours
   (white, yellow, pink) still show. Down the page on a phone, across it on a wide screen.
 

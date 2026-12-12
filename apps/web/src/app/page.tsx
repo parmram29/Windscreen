@@ -5,11 +5,9 @@ import { gtfsFiles } from '@/lib/network';
 export default function Home() {
   return (
     <Suspense
-      fallback={
-        <p className="mx-auto w-full max-w-6xl px-5 pt-8 text-muted">Loading the bus network…</p>
-      }
+      fallback={<p className="mx-auto w-full max-w-6xl px-5 pt-8 text-muted">Loading the map…</p>}
     >
-      <JourneyPlanner files={gtfsFiles()} />
+      <JourneyPlanner files={gtfsFiles()} kind="taxi" />
     </Suspense>
   );
 }

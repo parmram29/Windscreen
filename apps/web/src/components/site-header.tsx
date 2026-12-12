@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from './logo';
-import { BusIcon, SearchIcon, WheelIcon } from './nav-icons';
+import { BusIcon, CarIcon, WheelIcon } from './nav-icons';
 
 const TABS = [
-  { href: '/', label: 'Find a ride', Icon: SearchIcon },
-  { href: '/zones', label: 'Bus info', Icon: BusIcon },
+  { href: '/', label: 'Taxi', Icon: CarIcon },
+  { href: '/bus', label: 'Bus', Icon: BusIcon },
   { href: '/drivers', label: 'For drivers', Icon: WheelIcon },
 ] as const;
 
