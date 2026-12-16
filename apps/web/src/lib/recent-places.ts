@@ -24,6 +24,9 @@ export function readRecentPlaces(): Spot[] {
 
 /** Remembers a destination on this device only, most recent first. */
 export function rememberPlace(spot: Spot): void {
+  // Google's Places terms do not allow keeping its place content on the device or server, so a
+  // place chosen from Google results is not stored here. Our own map data is.
+  if (spot.source === 'google') return;
   try {
     const rest = readRecentPlaces().filter((s) => s.label !== spot.label);
     localStorage.setItem(

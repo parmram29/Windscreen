@@ -22,7 +22,7 @@ import {
 } from '@/lib/ride-api';
 import { signInHref, useSession } from '@/lib/use-session';
 import { useLocation } from '@/lib/use-ride-data';
-import { RideMap } from '@/components/ride/ride-map';
+import { TaxiMap } from '@/components/ride/taxi-map';
 
 const primary =
   'inline-flex min-h-12 w-full items-center justify-center rounded-[4px] bg-ink px-6 font-semibold text-salt hover:bg-ink/90 disabled:opacity-50';
@@ -319,7 +319,7 @@ function Online({ tier }: { tier: MyApplication['tier'] }) {
       </div>
 
       <div className="order-1 h-[40dvh] lg:order-2 lg:h-auto">
-        <RideMap
+        <TaxiMap
           me={position}
           pickup={ride !== null && activeRide ? ride.pickup : null}
           dropoff={ride !== null && activeRide ? ride.dropoff : null}

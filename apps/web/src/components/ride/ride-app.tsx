@@ -4,6 +4,7 @@ import { estimatePickupMinutes } from '@windscreen/domain';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RidePin } from '@/components/ride-pin';
+import { googleEnabled, googleLabel } from '@/lib/google-maps';
 import { labelPoint, type Spot } from '@/lib/places-api';
 import {
   cancelRide,
@@ -20,7 +21,7 @@ import { readRecentPlaces, rememberPlace } from '@/lib/recent-places';
 import { signInHref, useSession } from '@/lib/use-session';
 import { useActiveRide, useLocation, useNearby, useQuotes } from '@/lib/use-ride-data';
 import { PlaceField } from './place-field';
-import { RideMap } from './ride-map';
+import { TaxiMap } from './taxi-map';
 
 const primary =
   'inline-flex min-h-12 w-full items-center justify-center rounded-[4px] bg-ink px-6 font-semibold text-salt hover:bg-ink/90 disabled:opacity-50';
@@ -104,8 +105,14 @@ export function RideApp() {
     const controller = new AbortController();
     labelRequest.current = controller;
     labelPoint(point.lat, point.lng, controller.signal)
-      .then((l) => {
-        setPin({ point, label: l.inGrenada ? l.label : 'Outside Grenada' });
+      .then(async (l) => {
+        if (!l.inGrenada) return 'Outside Grenada';
+        // With Google on, its name for the spot is usually the better one; ours is the fallback.
+        const better = googleEnabled ? await googleLabel(point).catch(() => null) : null;
+        return better ?? l.label;
+      })
+      .then((label) => {
+        if (!controller.signal.aborted) setPin({ point, label });
       })
       .catch(() => undefined);
   }, []);
@@ -146,7 +153,7 @@ export function RideApp() {
   return (
     <div className="grid min-h-0 flex-1 grid-rows-[minmax(14rem,1fr)_auto] lg:grid-cols-[27rem_1fr] lg:grid-rows-1">
       <div className="relative order-1 min-h-0 lg:order-2">
-        <RideMap
+        <TaxiMap
           me={location.position}
           pickup={
             rideLive && ride !== null ? ride.pickup : picking === null ? pointOf(pickup) : null

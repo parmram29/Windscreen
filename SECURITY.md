@@ -161,6 +161,9 @@ These are accepted for now and tracked here so they are not forgotten.
 - **Nearby cars are public.** `GET /v1/drivers/nearby` needs no sign-in so riders can see cars before
   they register. It returns positions rounded to about 110 m, a car type and minutes away, never an id or
   plate, and is rate limited. Anyone can learn roughly where taxis are; see ADR 0013.
+- **Google key and privacy.** With `NEXT_PUBLIC_GOOGLE_MAPS_KEY` set, typed addresses and the rider's
+  position go to Google from the browser. The key is public by design and must be restricted by referrer and
+  API at Google; the privacy notice must say so (ADR 0014).
 - **Place search is public** (`/v1/places/*`) and rate limited. If `GEOCODER_URL` is set, what people type
   is sent to that provider, so choose one whose privacy terms are acceptable.
 

@@ -17,7 +17,7 @@ export interface Spot {
   readonly lat: number;
   readonly lng: number;
   /** How it was chosen, so the screen can say "Current location" rather than a street. */
-  readonly source: 'search' | 'gps' | 'map';
+  readonly source: 'search' | 'gps' | 'map' | 'google';
 }
 
 export const searchPlaces = (

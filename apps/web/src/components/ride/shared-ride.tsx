@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api-client';
 import type { Point, RideStatus } from '@/lib/ride-api';
-import { RideMap } from './ride-map';
+import { TaxiMap } from './taxi-map';
 
 interface Shared {
   readonly status: RideStatus;
@@ -63,7 +63,7 @@ export function SharedRide({ token }: { token: string }) {
   const over = shared.status === 'completed' || shared.status === 'cancelled';
   return (
     <div className="grid min-h-0 flex-1 grid-rows-[minmax(16rem,1fr)_auto]">
-      <RideMap
+      <TaxiMap
         me={null}
         pickup={null}
         dropoff={shared.dropoff}

@@ -11,7 +11,8 @@ import {
   type Ride,
   type TaxiOption,
 } from './ride-api.ts';
-import { searchPlaces, type Place } from './places-api.ts';
+import { googleEnabled, googleSuggestions } from './google-maps.ts';
+import { describePlace, placeToSpot, searchPlaces, type Place, type Spot } from './places-api.ts';
 
 export type LocationState = 'idle' | 'asking' | 'on' | 'denied' | 'unavailable';
 
@@ -65,12 +66,31 @@ export function useLocation(): {
   return { position, state, request };
 }
 
-/** Results for what has been typed, after a short pause, dropping any answer that is out of date. */
+/** One row in the address list: what to show, and how to turn it into a point on the map. */
+export interface Suggestion {
+  readonly key: string;
+  readonly title: string;
+  readonly note: string;
+  readonly resolve: () => Promise<Spot>;
+}
+
+const fromOsm = (place: Place): Suggestion => ({
+  key: `o-${place.name}-${String(place.lat)}-${String(place.lng)}`,
+  title: place.name,
+  note: describePlace(place),
+  resolve: () => Promise.resolve(placeToSpot(place)),
+});
+
+/**
+ * Results for what has been typed, after a short pause, dropping any answer that is out of date.
+ * With a Google key the list comes from Google Places; if that fails (a key problem, no signal to
+ * Google) it falls back to the OpenStreetMap name index so the field never goes dead.
+ */
 export function usePlaceSearch(
   query: string,
   near: Point | null,
-): { places: Place[]; busy: boolean } {
-  const [places, setPlaces] = useState<Place[]>([]);
+): { items: Suggestion[]; busy: boolean } {
+  const [items, setItems] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const lat = near?.lat;
   const lng = near?.lng;
@@ -79,23 +99,44 @@ export function usePlaceSearch(
     const q = query.trim();
     if (q.length < 2) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setBusy(true);
-      searchPlaces(
-        q,
-        lat === undefined || lng === undefined ? null : { lat, lng },
-        controller.signal,
-      )
-        .then((found) => {
-          setPlaces(found);
-          setBusy(false);
-        })
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          setPlaces([]);
-          setBusy(false);
-        });
-    }, 200);
+    const point = lat === undefined || lng === undefined ? null : { lat, lng };
+    const timer = setTimeout(
+      () => {
+        setBusy(true);
+        const osm = (): Promise<Suggestion[]> =>
+          searchPlaces(q, point, controller.signal).then((found) => found.map(fromOsm));
+        const search = googleEnabled
+          ? googleSuggestions(q, point).then(
+              (found): Suggestion[] =>
+                found.map((g) => ({
+                  key: g.key,
+                  title: g.title,
+                  note: g.note,
+                  resolve: () =>
+                    g.resolve().then((r) => ({
+                      label: r.label,
+                      lat: r.lat,
+                      lng: r.lng,
+                      source: 'google' as const,
+                    })),
+                })),
+              osm,
+            )
+          : osm();
+        search
+          .then((found) => {
+            if (controller.signal.aborted) return;
+            setItems(found);
+            setBusy(false);
+          })
+          .catch((error: unknown) => {
+            if (error instanceof DOMException && error.name === 'AbortError') return;
+            setItems([]);
+            setBusy(false);
+          });
+      },
+      googleEnabled ? 250 : 200,
+    );
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -103,7 +144,7 @@ export function usePlaceSearch(
   }, [query, lat, lng]);
 
   const typed = query.trim().length >= 2;
-  return { places: typed ? places : [], busy: typed && busy };
+  return { items: typed ? items : [], busy: typed && busy };
 }
 
 /** Cars near a point, refreshed every few seconds while the page is open and visible. */

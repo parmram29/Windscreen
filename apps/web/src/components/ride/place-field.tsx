@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { describePlace, placeToSpot, type Spot } from '@/lib/places-api';
+import type { Spot } from '@/lib/places-api';
 import type { Point } from '@/lib/ride-api';
 import { usePlaceSearch } from '@/lib/use-ride-data';
 import { readRecentPlaces } from '@/lib/recent-places';
@@ -30,7 +30,7 @@ export function PlaceField(props: PlaceFieldProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
-  const { places, busy } = usePlaceSearch(open ? text : '', near);
+  const { items, busy } = usePlaceSearch(open ? text : '', near);
   const recent = open && text.trim().length < 2 ? readRecentPlaces() : [];
 
   // Show what was chosen elsewhere (the map, the phone's position).
@@ -91,13 +91,16 @@ export function PlaceField(props: PlaceFieldProps) {
       },
     });
   }
-  for (const place of places) {
+  for (const item of items) {
     rows.push({
-      key: `p-${place.name}-${String(place.lat)}-${String(place.lng)}`,
-      title: place.name,
-      note: describePlace(place),
+      key: item.key,
+      title: item.title,
+      note: item.note,
       run: () => {
-        choose(placeToSpot(place));
+        setOpen(false);
+        item.resolve().then(choose, () => {
+          setText('');
+        });
       },
     });
   }
@@ -171,10 +174,10 @@ export function PlaceField(props: PlaceFieldProps) {
           ))}
         </ul>
       ) : null}
-      {open && text.trim().length >= 2 && !busy && places.length === 0 ? (
+      {open && text.trim().length >= 2 && !busy && items.length === 0 ? (
         <p role="status" className="mt-2 text-sm text-muted">
-          Nothing on the map by that name. Try the street or the nearest landmark, or choose the
-          spot on the map.
+          Nothing found by that name. Try the street or the nearest landmark, or choose the spot on
+          the map.
         </p>
       ) : null}
     </div>

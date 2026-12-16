@@ -99,7 +99,11 @@ Open `http://localhost:3000`. Windscreen is three separate apps that share one a
 - **Drive** (`/drive`): driver sign-up and verification, then go online and take requests.
 
 To try a driver for real, create a driver account, then sign in with the staff email on a second browser profile
-and open `/review` to approve it. Rebuild the place index with `npm run osm:search`. The design system is written
+and open `/review` to approve it. Rebuild the place index with `npm run osm:search`.
+
+For Google-quality address search, set `NEXT_PUBLIC_GOOGLE_MAPS_KEY` in the web app's environment (see
+[ADR 0014](docs/adr/0014-google-places-for-taxi.md)): the Taxi apps then use Google for search **and** the map
+together, because Google's terms forbid its places on a non-Google map. The Bus app stays on OpenStreetMap. The design system is written
 up in [apps/web/DESIGN.md](apps/web/DESIGN.md).
 
 ## Open decisions
