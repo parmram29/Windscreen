@@ -2,6 +2,7 @@ import { busFare, type BusFare, type FareDay } from '../bus/fares.ts';
 import {
   findBusMatches,
   originTerminal,
+  terminalPlaceName,
   DEFAULT_MATCHING_POLICY,
   type BusMatch,
   type MatchingPolicy,
@@ -126,7 +127,7 @@ async function viaTerminal(
   for (const terminal of deps.network.terminals) {
     const fromTerminal: TripEnd = {
       position: terminal.position,
-      placeNames: [terminal.name.replace(/ Bus Terminal$/, '')],
+      placeNames: [terminalPlaceName(terminal)],
     };
     const best = findBusMatches(deps.network, fromTerminal, request.destination, matching).find(
       (match) => originTerminal(match.route, deps.network.terminals)?.id === terminal.id,

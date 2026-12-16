@@ -26,6 +26,8 @@ npm run check
 
 ## Where code goes
 
+`apps/api` holds the Fastify API; the rows below describe where each kind of change lives.
+
 | You are changing...                  | Put it in                                |
 | ------------------------------------ | ---------------------------------------- |
 | A fare, a rule, a policy, matching   | `packages/domain/src/<area>/`            |

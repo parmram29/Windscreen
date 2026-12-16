@@ -44,4 +44,9 @@ export interface BusNetwork {
   readonly zones: ReadonlyMap<string, BusZone>;
   readonly terminals: readonly Terminal[];
   readonly routes: readonly BusRoute[];
+  /**
+   * Where places are on the map, from OpenStreetMap, keyed by normalised place name. Empty until
+   * the import has run; a place missing here simply has no pin.
+   */
+  readonly placePositions: ReadonlyMap<string, LatLng>;
 }

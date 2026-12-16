@@ -16,6 +16,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "dev:api": "npm run dev --workspace @windscreen/api",
+    "dev:idp": "npm run dev:idp --workspace @windscreen/api",
     "dev:web": "npm run dev --workspace @windscreen/web",
     "lint": "eslint . --max-warnings=0 && npm run lint --workspace @windscreen/web",
     "format": "prettier --write .",
@@ -25,7 +26,10 @@
     "test:coverage": "vitest run --coverage",
     "audit:deps": "npm audit --audit-level=moderate",
     "gtfs:validate": "npm run gtfs:validate --workspace @windscreen/domain",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run gtfs:validate && npm run audit:deps"
+    "osm:fetch": "npm run osm:fetch --workspace @windscreen/domain",
+    "osm:build": "npm run osm:build --workspace @windscreen/domain",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run gtfs:validate && npm run audit:deps",
+    "dev:drivers": "npm run dev:drivers --workspace @windscreen/api"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

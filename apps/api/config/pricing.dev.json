@@ -1,0 +1,28 @@
+{
+  "development": true,
+  "currency": "XCD",
+  "tiers": {
+    "standard": {
+      "baseFare": 1000,
+      "perKm": 200,
+      "perMinute": 50,
+      "minimumFare": 1500,
+      "perHour": 8000
+    },
+    "xl": {
+      "baseFare": 1400,
+      "perKm": 280,
+      "perMinute": 70,
+      "minimumFare": 2100,
+      "perHour": 11200
+    },
+    "deluxe": {
+      "baseFare": 1800,
+      "perKm": 360,
+      "perMinute": 90,
+      "minimumFare": 2700,
+      "perHour": 14400
+    }
+  },
+  "petFee": 500
+}

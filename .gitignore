@@ -9,6 +9,9 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 
+# Raw OpenStreetMap download (large, re-fetched with npm run osm:fetch)
+data/osm/raw/
+
 # Tests
 coverage/
 
@@ -29,3 +32,7 @@ npm-debug.log*
 
 # Local deploy files
 .vercel
+
+# Local development: sign-in provider state and uploaded documents
+.dev-idp/
+.dev-storage/
