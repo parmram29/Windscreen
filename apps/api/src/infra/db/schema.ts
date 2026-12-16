@@ -101,6 +101,14 @@ export const drivers = pgTable('drivers', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Where each online driver was last seen: one row, overwritten. */
+export const driverPresence = pgTable('driver_presence', {
+  userId: text('user_id').primaryKey(),
+  lat: doublePrecision('lat').notNull(),
+  lng: doublePrecision('lng').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** The quote a ride was booked at, stored as shown to the rider. */
 export interface StoredQuote {
   readonly lines: readonly { kind: string; label: string; cents: number }[];

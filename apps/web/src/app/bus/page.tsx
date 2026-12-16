@@ -12,7 +12,7 @@ export default function BusPage() {
         <p className="mx-auto w-full max-w-6xl px-5 pt-8 text-muted">Loading the bus network…</p>
       }
     >
-      <JourneyPlanner files={gtfsFiles()} kind="bus" />
+      <JourneyPlanner files={gtfsFiles()} />
     </Suspense>
   );
 }

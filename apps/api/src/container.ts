@@ -12,6 +12,11 @@ import type { Env } from './config/env.ts';
 import { loadTaxiPricing } from './config/pricing.ts';
 import { connectPostgres, type DatabaseHandle } from './infra/db/database.ts';
 import { readBusNetwork } from './infra/gtfs/read-feed.ts';
+import { NominatimGeocoder } from './infra/places/nominatim-geocoder.ts';
+import { readPlaceIndex } from './infra/places/read-search-index.ts';
+import { DrizzlePresenceRepository } from './modules/presence/presence.repository.ts';
+import { PresenceService } from './modules/presence/presence.service.ts';
+import { PlaceService } from './modules/places/places.service.ts';
 import { GoogleRoutesEstimator } from './infra/maps/google-routes-estimator.ts';
 import { DatabaseAuditLog } from './modules/audit/audit.service.ts';
 import { ComplianceService } from './modules/drivers/compliance.service.ts';
@@ -44,7 +49,17 @@ export async function createContainer(env: Env): Promise<Container> {
   const database = connectPostgres({ url: env.DATABASE_URL, tls: env.DATABASE_TLS });
   const audit = new DatabaseAuditLog(database.db);
   const network = await readBusNetwork(resolve(env.GTFS_DIR));
-  const pricing = await loadTaxiPricing(env.TAXI_PRICING_FILE);
+  const pricing = await loadTaxiPricing(env.TAXI_PRICING_FILE, env.NODE_ENV === 'production');
+  const places = new PlaceService({
+    index: await readPlaceIndex(resolve(env.PLACES_FILE)),
+    geocoder:
+      env.GEOCODER_URL === undefined
+        ? undefined
+        : new NominatimGeocoder({
+            baseUrl: env.GEOCODER_URL,
+            userAgent: 'Windscreen-API/0.1 (+https://github.com/parmram29/Windscreen)',
+          }),
+  });
   const now = (): Date => new Date();
 
   const estimator =
@@ -94,6 +109,11 @@ export async function createContainer(env: Env): Promise<Container> {
     audit,
     now,
   });
+  const presence = new PresenceService({
+    presence: new DrizzlePresenceRepository(database.db),
+    profiles,
+    now,
+  });
   const rides = new RideService({
     rides: new DrizzleRideRepository(database.db),
     profiles,
@@ -107,6 +127,8 @@ export async function createContainer(env: Env): Promise<Container> {
     database,
     deps: {
       network,
+      places,
+      presence,
       trips,
       drivers,
       documents,
@@ -131,6 +153,8 @@ export async function createContainer(env: Env): Promise<Container> {
         corsOrigins: env.CORS_ORIGINS,
         requestsPerMinute: env.RATE_LIMIT_PER_MINUTE,
         searchRequestsPerMinute: env.SEARCH_RATE_LIMIT_PER_MINUTE,
+        placesRequestsPerMinute: env.PLACES_RATE_LIMIT_PER_MINUTE,
+        nearbyRequestsPerMinute: env.NEARBY_RATE_LIMIT_PER_MINUTE,
         trustProxyHops: env.TRUST_PROXY_HOPS,
       },
       logger,

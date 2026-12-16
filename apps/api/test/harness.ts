@@ -16,6 +16,10 @@ import type { Database } from '../src/infra/db/database.ts';
 import { migrate } from '../src/infra/db/migrator.ts';
 import { schema } from '../src/infra/db/schema.ts';
 import { readBusNetwork } from '../src/infra/gtfs/read-feed.ts';
+import { readPlaceIndex } from '../src/infra/places/read-search-index.ts';
+import { DrizzlePresenceRepository } from '../src/modules/presence/presence.repository.ts';
+import { PresenceService } from '../src/modules/presence/presence.service.ts';
+import { PlaceService, type Geocoder } from '../src/modules/places/places.service.ts';
 import type { FastifyZodInstance } from '../src/http/types.ts';
 import { DatabaseAuditLog } from '../src/modules/audit/audit.service.ts';
 import { ComplianceService } from '../src/modules/drivers/compliance.service.ts';
@@ -33,6 +37,15 @@ export const ISSUER = 'https://auth.test.windscreen.invalid';
 export const AUDIENCE = 'windscreen-api';
 export const GTFS_DIR = join(import.meta.dirname, '..', '..', '..', 'data', 'gtfs');
 /** A fixed clock: Tuesday 5 January 2027, 10:00 in Grenada. */
+export const PLACES_FILE = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  'data',
+  'osm',
+  'search-index.json',
+);
 export const NOW = new Date('2027-01-05T14:00:00Z');
 
 /** An in-memory Postgres (PGlite) built from the real migrations. */
@@ -126,6 +139,8 @@ export interface TestApp {
   readonly compliance: ComplianceService;
   /** Moves the test clock. */
   setNow(date: Date): void;
+  /** The test clock's current time. */
+  now(): Date;
   auditActions(): Promise<string[]>;
   close(): Promise<void>;
 }
@@ -134,6 +149,8 @@ export async function createTestApp(
   options: {
     pricing?: TaxiPricing;
     searchRequestsPerMinute?: number;
+    /** An address server standing in for the outside geocoder. */
+    geocoder?: Geocoder;
     store?: DocumentStore;
     /** Use real signed links on local disk, and serve them, instead of the fake bucket. */
     localStore?: LocalDocumentStore;
@@ -159,6 +176,15 @@ export async function createTestApp(
 
   const app = await buildApp({
     network,
+    presence: new PresenceService({
+      presence: new DrizzlePresenceRepository(database.db),
+      profiles,
+      now,
+    }),
+    places: new PlaceService({
+      index: await readPlaceIndex(PLACES_FILE),
+      geocoder: options.geocoder,
+    }),
     trips: new TripService({
       network,
       pricing,
@@ -205,6 +231,8 @@ export async function createTestApp(
       corsOrigins: ['https://app.windscreen.test'],
       requestsPerMinute: 1_000,
       searchRequestsPerMinute: options.searchRequestsPerMinute ?? 1_000,
+      placesRequestsPerMinute: 1_000,
+      nearbyRequestsPerMinute: 1_000,
       trustProxyHops: 0,
     },
   });
@@ -215,6 +243,7 @@ export async function createTestApp(
     tokens,
     store,
     compliance,
+    now: () => clock,
     setNow: (date: Date) => {
       clock = date;
     },

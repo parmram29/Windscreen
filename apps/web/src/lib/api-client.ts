@@ -47,19 +47,37 @@ async function problem(response: Response): Promise<ApiError> {
   return new ApiError(response.status, code, detail);
 }
 
-export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export interface ApiInit {
+  /** Cancels the call, for a search the person has typed past. */
+  readonly signal?: AbortSignal;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+export async function api<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  init: ApiInit = {},
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? { accept: 'application/json' } : jsonHeaders,
+      headers: {
+        ...(body === undefined ? { accept: 'application/json' } : jsonHeaders),
+        ...init.headers,
+      },
       body: body === undefined ? null : JSON.stringify(body),
+      signal: init.signal ?? null,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(0, 'NETWORK', 'No connection. Check your signal and try again');
   }
   if (!response.ok) throw await problem(response);
+  // A 204 has no body.
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 

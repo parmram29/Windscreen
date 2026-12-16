@@ -41,6 +41,12 @@ export const SearchBody = z.strictObject({
   options: OptionsBody.default({ passengers: 1 }),
 });
 
+export const TaxiQuoteBody = z.strictObject({
+  pickup: LatLngBody,
+  dropoff: LatLngBody,
+  options: OptionsBody.default({ passengers: 1 }),
+});
+
 export const HourlyQuoteBody = z.strictObject({
   tier: z.enum(['standard', 'xl', 'deluxe']),
   hours: z.number().int().min(1).max(12),
@@ -95,7 +101,7 @@ const BusOptionView = z.object({
   }),
 });
 
-const TaxiOptionView = z.object({
+export const TaxiOptionView = z.object({
   kind: z.literal('taxi'),
   tier: z.enum(['standard', 'xl', 'deluxe']),
   label: z.string(),
@@ -167,7 +173,7 @@ function toBusView(option: BusOption): z.infer<typeof BusOptionView> {
   };
 }
 
-function toTaxiView(option: TaxiOption): z.infer<typeof TaxiOptionView> {
+export function toTaxiView(option: TaxiOption): z.infer<typeof TaxiOptionView> {
   const profile = TIER_PROFILES[option.tier];
   return {
     kind: 'taxi',

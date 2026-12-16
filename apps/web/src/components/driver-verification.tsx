@@ -673,7 +673,7 @@ function Outcome({
             </button>
           ) : (
             <a
-              href={signInHref({ signUp: true, role: 'driver', returnTo: '/drivers/verify' })}
+              href={signInHref({ signUp: true, role: 'driver', returnTo: '/drive/verify' })}
               className="inline-flex min-h-12 items-center justify-center rounded-[4px] bg-salt px-6 font-semibold text-ink hover:bg-salt/90"
             >
               Create a driver account to send these
@@ -683,7 +683,7 @@ function Outcome({
             <p className="text-sm">
               Already have an account?{' '}
               <a
-                href={signInHref({ returnTo: '/drivers/verify' })}
+                href={signInHref({ returnTo: '/drive/verify' })}
                 className="font-semibold underline underline-offset-4"
               >
                 Sign in

@@ -72,7 +72,7 @@ export default function DriversPage() {
         </ol>
         <p className="mt-8">
           <Link
-            href="/drivers/verify"
+            href="/drive/verify"
             className="inline-flex min-h-12 items-center rounded-[4px] bg-ink px-6 font-semibold text-salt hover:bg-ink/90"
           >
             Verify your documents

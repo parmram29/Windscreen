@@ -9,6 +9,29 @@ export function placesQuery(bbox: BBox): string {
   return `[out:json][timeout:120];node["place"~"^(city|town|village|hamlet|suburb|neighbourhood|quarter|locality)$"]["name"](${box(bbox)});out;`;
 }
 
+/**
+ * Everything with a name that someone might travel to: streets, settlements, shops, restaurants,
+ * hotels, beaches, schools, clinics, churches, and addresses with a street and number. `out center`
+ * gives a single point for areas and ways.
+ */
+export function searchQuery(bbox: BBox): string {
+  const b = box(bbox);
+  const named = [
+    'amenity',
+    'shop',
+    'tourism',
+    'leisure',
+    'aeroway',
+    'historic',
+    'office',
+    'healthcare',
+    'craft',
+  ]
+    .map((key) => `nwr["name"]["${key}"](${b});`)
+    .join('');
+  return `[out:json][timeout:240][maxsize:536870912];(${named}nwr["name"]["natural"~"^(beach|bay|peak|cape|spring|waterfall|cave_entrance)$"](${b});nwr["name"]["building"~"^(church|cathedral|chapel|school|hospital|hotel|civic|public|university)$"](${b});nwr["name"]["place"](${b});way["name"]["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian)$"](${b});nwr["addr:housenumber"]["addr:street"](${b}););out center tags;`;
+}
+
 /** Roads a bus can use, with each node's position so shapes can be drawn without a second call. */
 export function roadsQuery(bbox: BBox): string {
   return `[out:json][timeout:300][maxsize:536870912];way["highway"~"^(${ROAD_CLASSES.join('|')})$"](${box(bbox)});out geom;`;

@@ -70,6 +70,23 @@ export function rideRoutes(deps: RideRoutesDeps) {
     );
 
     app.get(
+      '/rides/current',
+      {
+        preHandler: signedIn,
+        schema: {
+          summary: 'The ride you are in right now, as rider or driver',
+          response: { 200: z.object({ ride: RideView.nullable() }) },
+        },
+      },
+      async (request, reply) => {
+        const view = await deps.rides.current(await app.authenticate(request), request.id);
+        return reply
+          .header('cache-control', NO_STORE)
+          .send({ ride: view === null ? null : toRideView(view) });
+      },
+    );
+
+    app.get(
       '/rides/:id',
       {
         preHandler: signedIn,

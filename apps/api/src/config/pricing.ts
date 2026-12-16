@@ -24,6 +24,8 @@ const TierRatesSchema = z.strictObject({
 });
 
 const PricingFileSchema = z.strictObject({
+  /** Marks invented rates for local testing. Refused in production. */
+  development: z.literal(true).optional(),
   currency: z.literal('XCD'),
   tiers: z.strictObject(
     Object.fromEntries(TAXI_TIERS.map((tier) => [tier, TierRatesSchema])) as Record<
@@ -36,9 +38,15 @@ const PricingFileSchema = z.strictObject({
 
 const toMoney = (value: number | null): Money | null => (value === null ? null : fromCents(value));
 
-export async function loadTaxiPricing(path: string | undefined): Promise<TaxiPricing> {
+export async function loadTaxiPricing(
+  path: string | undefined,
+  production = false,
+): Promise<TaxiPricing> {
   if (path === undefined) return UNSET_PRICING;
   const parsed = PricingFileSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+  if (parsed.development === true && production) {
+    throw new Error('The pricing file holds development rates, which are not real fares');
+  }
   const tiers = Object.fromEntries(
     TAXI_TIERS.map((tier) => {
       const r = parsed.tiers[tier];

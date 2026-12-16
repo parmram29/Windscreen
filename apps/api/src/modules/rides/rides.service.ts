@@ -9,6 +9,7 @@ import {
   DomainError,
   isFresh,
   isInServiceArea,
+  PRESENCE_POLICY,
   LOCATION_POLICY,
   quoteTrip,
   roleInRide,
@@ -141,6 +142,7 @@ export class RideService {
       pin: newPin(),
       idempotencyKey,
       requestHash,
+      requestedAt: this.#deps.now(),
     });
 
     if (created.kind === 'unique_violation') {
@@ -180,7 +182,37 @@ export class RideService {
         'Only approved drivers in good standing can take rides',
       );
     }
-    return this.#deps.rides.listOpenRequests(profile.tier, limit);
+    const since = new Date(
+      this.#deps.now().getTime() - PRESENCE_POLICY.requestLifetimeMinutes * 60_000,
+    );
+    return this.#deps.rides.listOpenRequests(profile.tier, since, limit);
+  }
+
+  /**
+   * The ride this person is in right now, as rider or driver, or null. A request nobody took in the
+   * time allowed is cancelled here, so a rider is never stuck waiting on one and can book again.
+   */
+  public async current(
+    principal: Principal,
+    requestId: string,
+  ): Promise<RideForParticipant | null> {
+    const ride = await this.#deps.rides.findActiveFor(principal.userId);
+    if (ride === null) return null;
+    const expiresAt = ride.requestedAt.getTime() + PRESENCE_POLICY.requestLifetimeMinutes * 60_000;
+    if (
+      ride.status === 'requested' &&
+      ride.riderId === principal.userId &&
+      this.#deps.now().getTime() > expiresAt
+    ) {
+      await this.act(
+        principal,
+        ride.id,
+        { type: 'cancel', reason: 'No driver found in time' },
+        requestId,
+      );
+      return null;
+    }
+    return this.get(principal, ride.id);
   }
 
   public async act(

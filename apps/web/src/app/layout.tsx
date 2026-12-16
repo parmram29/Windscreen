@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Schibsted_Grotesk } from 'next/font/google';
 import { RegisterServiceWorker } from '@/components/register-sw';
-import { SiteHeader } from '@/components/site-header';
 import './globals.css';
 
 // One family for everything. Schibsted Grotesk is clear at small sizes and has enough character
@@ -14,7 +13,8 @@ const grotesk = Schibsted_Grotesk({
 
 export const metadata: Metadata = {
   title: { default: 'Windscreen', template: '%s | Windscreen' },
-  description: "Grenada's zone buses and zero-commission taxis in one search.",
+  description:
+    'Taxis and zone buses for Grenada, as separate apps. Taxi drivers keep the whole fare.',
   applicationName: 'Windscreen',
   // iOS: lets "Add to Home Screen" open it full screen, with its own name and icon.
   appleWebApp: { capable: true, title: 'Windscreen', statusBarStyle: 'default' },
@@ -40,29 +40,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           Skip to content
         </a>
         <RegisterServiceWorker />
-        <SiteHeader />
-        <main id="main" className="flex flex-1 flex-col">
-          {children}
-        </main>
-        <footer className="border-t border-line pb-24 text-sm text-muted lg:pb-0">
-          <div className="mx-auto grid max-w-6xl gap-2 px-5 py-8">
-            <p className="max-w-[64ch]">
-              Routes and fares follow the Grenada Transport Commission schedule from 1 January 2027.
-              Windscreen has no live bus tracking, so it never shows arrival times.
-            </p>
-            <p>Taxi drivers keep the whole fare. Windscreen’s commission is EC$0.00.</p>
-            <p>
-              Map and road data ©{' '}
-              <a
-                href="https://www.openstreetmap.org/copyright"
-                className="underline underline-offset-4"
-              >
-                OpenStreetMap contributors
-              </a>
-              .
-            </p>
-          </div>
-        </footer>
+        {children}
       </body>
     </html>
   );

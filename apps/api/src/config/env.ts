@@ -55,6 +55,16 @@ const EnvSchema = z
     LOCAL_STORAGE_SECRET: z.string().min(32).optional(),
 
     GTFS_DIR: z.string().default('../../data/gtfs'),
+    /** The searchable list of named places, built by `npm run osm:search` from OpenStreetMap. */
+    PLACES_FILE: z.string().default('../../data/osm/search-index.json'),
+    PLACES_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(90),
+    /** The rider's map asks for nearby cars every few seconds. */
+    NEARBY_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
+    /**
+     * A Nominatim-compatible address server to add results the local list lacks. Not the public
+     * openstreetmap.org instance, whose policy forbids autocomplete.
+     */
+    GEOCODER_URL: z.url().optional(),
     /** Path to the JSON file with taxi rates. Absent means no tier is priced yet. */
     TAXI_PRICING_FILE: z.string().optional(),
     /** Server-side key for road distances. Absent means straight-line estimates, labelled as such. */

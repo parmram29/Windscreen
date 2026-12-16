@@ -28,7 +28,8 @@
     "gtfs:validate": "npm run gtfs:validate --workspace @windscreen/domain",
     "osm:fetch": "npm run osm:fetch --workspace @windscreen/domain",
     "osm:build": "npm run osm:build --workspace @windscreen/domain",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run gtfs:validate && npm run audit:deps"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run gtfs:validate && npm run audit:deps",
+    "dev:drivers": "npm run dev:drivers --workspace @windscreen/api"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

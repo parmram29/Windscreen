@@ -21,6 +21,10 @@ import type { DocumentService } from './modules/drivers/documents.service.ts';
 import { driverRoutes } from './modules/drivers/drivers.routes.ts';
 import type { DriverService } from './modules/drivers/drivers.service.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
+import { presenceRoutes } from './modules/presence/presence.routes.ts';
+import type { PresenceService } from './modules/presence/presence.service.ts';
+import { placeRoutes } from './modules/places/places.routes.ts';
+import type { PlaceService } from './modules/places/places.service.ts';
 import { rideRoutes } from './modules/rides/rides.routes.ts';
 import type { RideService } from './modules/rides/rides.service.ts';
 import { tripRoutes } from './modules/trips/trips.routes.ts';
@@ -30,6 +34,8 @@ import type { BusNetwork } from '@windscreen/domain';
 /** Everything the HTTP layer needs, built by the composition root (container.ts) or a test. */
 export interface AppDeps {
   readonly network: BusNetwork;
+  readonly places: PlaceService;
+  readonly presence: PresenceService;
   readonly trips: TripService;
   readonly drivers: DriverService;
   readonly documents: DocumentService;
@@ -50,6 +56,8 @@ export interface AppDeps {
     readonly corsOrigins: readonly string[];
     readonly requestsPerMinute: number;
     readonly searchRequestsPerMinute: number;
+    readonly placesRequestsPerMinute: number;
+    readonly nearbyRequestsPerMinute: number;
     readonly trustProxyHops: number;
   };
   /** Omit for a silent app, as in tests. */
@@ -109,12 +117,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyZodInstance> {
           searchRequestsPerMinute: deps.http.searchRequestsPerMinute,
         }),
       );
+      await v1.register(
+        placeRoutes({
+          places: deps.places,
+          requestsPerMinute: deps.http.placesRequestsPerMinute,
+        }),
+      );
       await v1.register(driverRoutes({ drivers: deps.drivers, audit: deps.audit }));
       await v1.register(
         documentRoutes({
           documents: deps.documents,
           compliance: deps.compliance,
           audit: deps.audit,
+        }),
+      );
+      await v1.register(
+        presenceRoutes({
+          presence: deps.presence,
+          nearbyRequestsPerMinute: deps.http.nearbyRequestsPerMinute,
         }),
       );
       await v1.register(rideRoutes({ rides: deps.rides }));

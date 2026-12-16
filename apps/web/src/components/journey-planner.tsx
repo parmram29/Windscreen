@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  distanceMeters,
   format,
   loadBusNetwork,
   positionOfPlace,
@@ -22,7 +21,6 @@ import { LegRow } from './leg-row';
 import { PlaceCombobox } from './place-combobox';
 import { StickerPicker } from './sticker-picker';
 import { StreetMap, type MapLine, type MapPoint } from './street-map';
-import { TaxiFeature } from './taxi-feature';
 
 const POPULAR: readonly (readonly [string, string])[] = [
   ["St. George's", 'Grand Anse'],
@@ -37,12 +35,9 @@ const DAYS: readonly { mode: DayMode; label: string }[] = [
   { mode: 'holiday', label: 'Holiday' },
 ];
 
-/**
- * One search form for two tabs. The Taxi tab (home) is about getting a taxi; the Bus tab is about
- * which bus to take. They share the form and the map, and each links to the other for the same trip.
- */
-export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi' | 'bus' }) {
-  const basePath = kind === 'taxi' ? '/taxi' : '/bus';
+/** The bus app's search: which zone bus to flag between two places, its sticker colour and fare. */
+export function JourneyPlanner({ files }: { files: GtfsFiles }) {
+  const basePath = '/bus';
   const network = useMemo(() => loadBusNetwork(files), [files]);
   const places = useMemo(() => placeInfos(network), [network]);
   const zoneList = useMemo(() => summariseZones(network), [network]);
@@ -75,16 +70,13 @@ export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi'
 
   const journey = useMemo(
     () =>
-      kind === 'taxi' || to === null || samePlaces || today === ''
+      to === null || samePlaces || today === ''
         ? null
         : planJourney(network, from, to, fareDayFor(mode, today)),
-    [network, kind, from, to, samePlaces, mode, today],
+    [network, from, to, samePlaces, mode, today],
   );
 
-  const found =
-    kind === 'taxi'
-      ? to !== null && !samePlaces
-      : journey !== null && (journey.direct.length > 0 || journey.transfers.length > 0);
+  const found = journey !== null && (journey.direct.length > 0 || journey.transfers.length > 0);
   useEffect(() => {
     if (!found || to === null) return;
     remember({ from, to });
@@ -134,11 +126,6 @@ export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi'
     ...(from !== null && fromPoint === null ? [from] : []),
     ...(to !== null && toPoint === null ? [to] : []),
   ];
-  const straightKm =
-    fromPoint !== null && toPoint !== null && !samePlaces
-      ? distanceMeters(fromPoint.position, toPoint.position) / 1000
-      : null;
-
   const setTrip = (a: string, b: string): void => {
     picked.current = true;
     setFromText(a);
@@ -151,7 +138,7 @@ export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi'
         <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start">
           <div className="grid content-start gap-6">
             <h1 id="ask" className="display text-4xl sm:text-5xl">
-              {kind === 'taxi' ? 'Where to?' : 'Which bus?'}
+              Which bus?
             </h1>
             <PlaceCombobox
               label="Going to"
@@ -190,7 +177,7 @@ export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi'
           <StreetMap
             from={fromPoint}
             to={toPoint}
-            terminals={kind === 'bus' ? terminals : []}
+            terminals={terminals}
             line={line}
             unlocated={unlocated}
           />
@@ -198,57 +185,23 @@ export function JourneyPlanner({ files, kind }: { files: GtfsFiles; kind: 'taxi'
       </section>
 
       <div ref={resultsRef} className="scroll-mt-2">
-        {kind === 'taxi' ? (
-          <>
-            <TaxiFeature
-              from={from}
-              to={to}
-              straightKm={straightKm}
-              busHref={tripHref('/bus', from, to)}
-            />
-            {samePlaces ? (
-              <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
-                Choose two different places.
-              </p>
-            ) : (
+        <div aria-live="polite">
+          {samePlaces ? (
+            <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
+              Choose two different places.
+            </p>
+          ) : journey === null ? (
+            <>
               <TripLists onPick={setTrip} recent={trips} />
-            )}
-          </>
-        ) : (
-          <div aria-live="polite">
-            {samePlaces ? (
-              <p className="mx-auto max-w-6xl px-5 pb-10 text-lg font-semibold">
-                Choose two different places.
-              </p>
-            ) : journey === null ? (
-              <>
-                <TripLists onPick={setTrip} recent={trips} />
-                <BusIdle zones={zoneList} />
-              </>
-            ) : (
-              <BusResults
-                journey={journey}
-                from={from}
-                to={to ?? ''}
-                mode={mode}
-                onMode={setMode}
-                taxiHref={tripHref('/taxi', from, to)}
-              />
-            )}
-          </div>
-        )}
+              <BusIdle zones={zoneList} />
+            </>
+          ) : (
+            <BusResults journey={journey} from={from} to={to ?? ''} mode={mode} onMode={setMode} />
+          )}
+        </div>
       </div>
     </>
   );
-}
-
-/** A link to the other tab carrying the same trip. */
-function tripHref(path: string, from: string | null, to: string | null): string {
-  const query = new URLSearchParams();
-  if (from !== null) query.set('from', from);
-  if (to !== null) query.set('to', to);
-  const text = query.toString();
-  return text === '' ? path : `${path}?${text}`;
 }
 
 function TripList({
@@ -335,14 +288,12 @@ function BusResults({
   to,
   mode,
   onMode,
-  taxiHref,
 }: {
   journey: NonNullable<ReturnType<typeof planJourney>>;
   from: string | null;
   to: string;
   mode: DayMode;
   onMode: (mode: DayMode) => void;
-  taxiHref: string;
 }) {
   const { direct, transfers } = journey;
   const estimate = (direct[0] ?? transfers[0]?.first)?.fare.isEstimate === true;
@@ -360,12 +311,7 @@ function BusResults({
           <h2 id="bus-heading" className="text-lg font-semibold">
             {heading}
           </h2>
-          <p className="text-muted">
-            Buses leave when full, so there are no times.{' '}
-            <Link href={taxiHref} className="font-semibold text-ink underline underline-offset-4">
-              Want a taxi for this trip?
-            </Link>
-          </p>
+          <p className="text-muted">Buses leave when full, so there are no times.</p>
         </div>
         <fieldset>
           <legend className="sr-only">Bus fares for</legend>
@@ -418,8 +364,7 @@ function BusResults({
         </ol>
       ) : (
         <p className="mx-auto max-w-6xl px-5 pb-8 text-lg">
-          Not even with a change at St. George’s, Grenville or Sauteurs. Try a taxi, or a nearby
-          town.
+          Not even with a change at St. George’s, Grenville or Sauteurs. Try a nearby town.
         </p>
       )}
 

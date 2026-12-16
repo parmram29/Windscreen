@@ -2,6 +2,8 @@ import {
   DomainError,
   grenadaDate,
   planTrip,
+  quoteTrip,
+  TAXI_TIERS,
   quoteHourly,
   validateBookingOptions,
   type BookingOptions,
@@ -9,10 +11,12 @@ import {
   type FareDay,
   type NotPriced,
   type Result,
+  type TaxiOption,
   type TaxiPricing,
   type TaxiQuote,
   type TaxiTier,
   type TravelEstimator,
+  type LatLng,
   type TripEnd,
   type TripPlan,
 } from '@windscreen/domain';
@@ -55,6 +59,26 @@ export class TripService {
         options: input.options,
       },
     );
+  }
+
+  /**
+   * Prices one taxi trip for every tier, with no bus involved. A tier whose seats are too few for
+   * the party is left out, so the rider is only offered cars that can take them.
+   */
+  public async quoteTaxi(
+    pickup: LatLng,
+    dropoff: LatLng,
+    options: BookingOptions,
+  ): Promise<TaxiOption[]> {
+    const travel = await this.#deps.estimator.estimate(pickup, dropoff);
+    return TAXI_TIERS.filter(
+      (tier) => validateBookingOptions(tier, options, this.#deps.now()).length === 0,
+    ).map((tier): TaxiOption => {
+      const result = quoteTrip(this.#deps.pricing, tier, travel, options);
+      return result.ok
+        ? { kind: 'taxi', tier, travel, quote: result.value, notPriced: null }
+        : { kind: 'taxi', tier, travel, quote: null, notPriced: result.error };
+    });
   }
 
   public quoteHourly(

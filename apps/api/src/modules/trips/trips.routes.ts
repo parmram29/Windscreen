@@ -1,11 +1,14 @@
 import type { BookingOptions } from '@windscreen/domain';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { FastifyZodInstance } from '../../http/types.ts';
 import type { TripService } from './trips.service.ts';
 import {
   HourlyQuoteBody,
   HourlyQuoteView,
   SearchBody,
+  TaxiOptionView,
+  TaxiQuoteBody,
+  toTaxiView,
   toNotPricedView,
   toQuoteView,
   toTripPlanView,
@@ -42,6 +45,23 @@ export function tripRoutes(deps: TripRoutesDeps) {
           options: toBookingOptions(options),
         });
         return toTripPlanView(plan);
+      },
+    );
+
+    app.post(
+      '/taxi/quotes',
+      {
+        config,
+        schema: {
+          summary: 'Price a taxi trip for every car type, with no bus',
+          body: TaxiQuoteBody,
+          response: { 200: z.object({ options: z.array(TaxiOptionView) }) },
+        },
+      },
+      async (request) => {
+        const { pickup, dropoff, options } = request.body;
+        const taxis = await deps.trips.quoteTaxi(pickup, dropoff, toBookingOptions(options));
+        return { options: taxis.map(toTaxiView) };
       },
     );
 

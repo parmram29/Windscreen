@@ -158,6 +158,12 @@ Each review records what was checked, what was found and what was done.
 
 These are accepted for now and tracked here so they are not forgotten.
 
+- **Nearby cars are public.** `GET /v1/drivers/nearby` needs no sign-in so riders can see cars before
+  they register. It returns positions rounded to about 110 m, a car type and minutes away, never an id or
+  plate, and is rate limited. Anyone can learn roughly where taxis are; see ADR 0013.
+- **Place search is public** (`/v1/places/*`) and rate limited. If `GEOCODER_URL` is set, what people type
+  is sent to that provider, so choose one whose privacy terms are acceptable.
+
 - **Rate limits are per instance.** The limiter keeps counts in memory. Before running more than
   one API instance, move it to a shared store such as Redis.
 - **Token revocation.** A token stays valid until it expires. Keep access tokens short-lived

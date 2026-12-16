@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate": "node src/infra/db/migrate.ts",
     "job:driver-compliance": "node src/jobs/driver-compliance.ts",
-    "dev:idp": "node dev/dev-idp.ts"
+    "dev:idp": "node dev/dev-idp.ts",
+    "dev:drivers": "node --env-file-if-exists=.env dev/dev-drivers.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",

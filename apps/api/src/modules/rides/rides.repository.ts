@@ -1,5 +1,5 @@
 import { canSendLocation, type RideRole, type RideStatus, type TaxiTier } from '@windscreen/domain';
-import { and, asc, count, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../infra/db/database.ts';
 import { postgresCode, UNIQUE_VIOLATION } from '../../infra/db/errors.ts';
 import {
@@ -22,6 +22,7 @@ export type NewRide = Pick<
   | 'pin'
   | 'idempotencyKey'
   | 'requestHash'
+  | 'requestedAt'
 > & { readonly options: StoredRideOptions; readonly quote: StoredQuote };
 
 /** What a state change writes. `version` is checked and bumped by the repository. */
@@ -58,7 +59,10 @@ export interface RideRepository {
   create(ride: NewRide): Promise<CreateRideResult>;
   findById(id: string): Promise<StoredRide | null>;
   findByIdempotencyKey(riderId: string, key: string): Promise<StoredRide | null>;
-  listOpenRequests(tier: TaxiTier, limit: number): Promise<StoredRide[]>;
+  /** Requests for this tier made since `since`, oldest first. */
+  listOpenRequests(tier: TaxiTier, since: Date, limit: number): Promise<StoredRide[]>;
+  /** The ride this person is in that is still under way, as rider or as driver. */
+  findActiveFor(userId: string): Promise<StoredRide | null>;
   /**
    * Applies `patch` only if the ride is still at `version` (optimistic locking), so two requests
    * racing on one ride cannot both win. When the ride ends, its live positions are deleted and
@@ -120,11 +124,26 @@ export class DrizzleRideRepository implements RideRepository {
     return row ?? null;
   }
 
-  public listOpenRequests(tier: TaxiTier, limit: number): Promise<StoredRide[]> {
+  public async findActiveFor(userId: string): Promise<StoredRide | null> {
+    const [row] = await this.#db
+      .select()
+      .from(rides)
+      .where(
+        and(
+          or(eq(rides.riderId, userId), eq(rides.driverId, userId)),
+          inArray(rides.status, ['requested', 'accepted', 'arrived', 'in_progress']),
+        ),
+      )
+      .orderBy(desc(rides.requestedAt))
+      .limit(1);
+    return row ?? null;
+  }
+
+  public listOpenRequests(tier: TaxiTier, since: Date, limit: number): Promise<StoredRide[]> {
     return this.#db
       .select()
       .from(rides)
-      .where(and(eq(rides.status, 'requested'), eq(rides.tier, tier)))
+      .where(and(eq(rides.status, 'requested'), eq(rides.tier, tier), gt(rides.requestedAt, since)))
       .orderBy(asc(rides.requestedAt))
       .limit(limit);
   }

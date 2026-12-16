@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Windscreen',
     short_name: 'Windscreen',
-    description: "Grenada's zone buses and zero-commission taxis in one search.",
+    description: 'Request a taxi, find a zone bus, or drive with Windscreen. Grenada.',
     lang: 'en-GD',
     start_url: '/',
     scope: '/',
@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: 'Taxi', url: '/taxi' },
       { name: 'Bus', url: '/bus' },
-      { name: 'Drive with Windscreen', url: '/drivers' },
+      { name: 'Drive', url: '/drive' },
     ],
   };
 }

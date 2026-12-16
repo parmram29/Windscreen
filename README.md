@@ -83,9 +83,24 @@ DEV_IDP_ADMINS=you@example.test npm run dev:idp
 npm run dev:web
 ```
 
-Open `http://localhost:3000`, choose Taxi, and create a driver account at the bottom. Sign in with the
-staff email on a second browser profile and open `/review` to approve it. The design
-system is written up in [apps/web/DESIGN.md](apps/web/DESIGN.md) and shown at `/design`.
+The development fares are invented, so to book a ride locally also set `TAXI_PRICING_FILE=config/pricing.dev.json`
+in `apps/api/.env`; the API refuses that file in production. Then, to put pretend taxis on the map:
+
+```sh
+npm run dev:drivers        # 10 simulated cars that accept and complete rides (development only)
+```
+
+Open `http://localhost:3000`. Windscreen is three separate apps that share one account:
+
+- **Taxi** (`/taxi`): search any place, street or business in Grenada (or drop a pin), see nearby cars, choose
+  Standard, XL or Deluxe, press **Request**, then follow the driver, plate and PIN. Place search and its limits:
+  [ADR 0012](docs/adr/0012-place-search.md). Presence and dispatch: [ADR 0013](docs/adr/0013-presence-and-dispatch.md).
+- **Bus** (`/bus`): which zone bus to flag between two places, and the fare. No taxis here.
+- **Drive** (`/drive`): driver sign-up and verification, then go online and take requests.
+
+To try a driver for real, create a driver account, then sign in with the staff email on a second browser profile
+and open `/review` to approve it. Rebuild the place index with `npm run osm:search`. The design system is written
+up in [apps/web/DESIGN.md](apps/web/DESIGN.md).
 
 ## Open decisions
 

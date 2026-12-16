@@ -60,7 +60,7 @@ export function AccountView() {
                   Create a rider account
                 </a>
                 <a
-                  href={signInHref({ signUp: true, role: 'driver', returnTo: '/drivers/verify' })}
+                  href={signInHref({ signUp: true, role: 'driver', returnTo: '/drive/verify' })}
                   className={quiet}
                 >
                   Create a driver account
@@ -172,7 +172,7 @@ function DriverStatus() {
           Keep the whole fare. Send your documents and a person will check them before your first
           ride.
         </p>
-        <Link href="/drivers/verify" className={primary}>
+        <Link href="/drive/verify" className={primary}>
           Start verifying
         </Link>
       </section>
@@ -219,7 +219,7 @@ function DriverStatus() {
       {application.status === 'rejected' ||
       documents.some((document) => document.status === 'rejected') ? (
         <p className="mt-6">
-          <Link href="/drivers/verify" className={primary}>
+          <Link href="/drive/verify" className={primary}>
             Send documents again
           </Link>
         </p>
